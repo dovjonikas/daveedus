@@ -147,6 +147,8 @@ function moveFolder(id, dir){
   V.movedFolder = id;
   save(); render(); scheduleCloudSync();
 }
+/* from Home when every program is archived: the Programs tab, archive open */
+function openArchive(){ V.progArch = true; go('program'); }
 function openSplit(id){
   V.viewFolder = id;
   go('splitview');
@@ -154,8 +156,9 @@ function openSplit(id){
 function togglePin(id){
   const f = S.folders.find(x=>x.id===id);
   if(!f) return;
+  pinMain();
   f.pinned = !f.pinned;
-  save(); render();
+  save(); render(); scheduleCloudSync();
 }
 function htmlSplitView(){
   const f = S.folders.find(x=>x.id===V.viewFolder);
@@ -186,18 +189,20 @@ function htmlSplitView(){
   return h;
 }
 function addFolder(){
-  const f = { id:uid(), name:t('folderDefault'), open:true };
+  pinMain();
+  const f = { id:uid(), name:t('folderDefault'), open:true, pinned:true };
   S.folders.push(f);
-  save();
+  save(); scheduleCloudSync();
   openSplit(f.id);
 }
 /* free = pick-by-place split: home drops NEXT/cycles, deload and the main star skip it */
 function setFolderFree(id,v){
   const f = S.folders.find(x=>x.id===id);
   if(!f) return;
+  if(S.mainFolder!==id) pinMain(); /* another program's switch must not move the star */
   if(v) f.free = true; else delete f.free;
   if(f.free && S.mainFolder===id) S.mainFolder = null;
-  save(); render();
+  save(); render(); scheduleCloudSync();
 }
 /* archive = out of the way, never gone. When the program being archived is
    the main one, the star is pinned on whichever program takes over - so
@@ -226,6 +231,7 @@ function archiveFolder(id){
 function restoreFolder(id){
   const f = S.folders.find(x=>x.id===id);
   if(!f || !f.arch) return;
+  pinMain(); /* the restored program may sit first - it must not take the star */
   delete f.arch;
   save(); render(); scheduleCloudSync();
   toast(t('folderRestored',{n:f.name}));
@@ -234,7 +240,7 @@ function renameFolder(id,v){
   const f = S.folders.find(x=>x.id===id);
   if(!f) return;
   f.name = v;
-  save(); renderTopbar();
+  save(); renderTopbar(); scheduleCloudSync(); /* debounced: typing makes one push */
 }
 function delFolder(id){
   const i = S.folders.findIndex(x=>x.id===id);
@@ -243,11 +249,12 @@ function delFolder(id){
   const orphaned = S.templates.filter(tp=>tp.folderId===id).map(tp=>tp.id);
   S.templates.forEach(tp=>{ if(tp.folderId===id) tp.folderId=null; });
   S.folders.splice(i,1);
-  save();
+  save(); scheduleCloudSync();
   go('program');
   undoToast(t('folderDelDone',{n:f.name}), ()=>{
     S.folders.splice(i,0,f);
     S.templates.forEach(tp=>{ if(orphaned.includes(tp.id)) tp.folderId = id; });
+    scheduleCloudSync();
   });
 }
 function shareFolder(id){
@@ -279,9 +286,16 @@ function delTpl(id){
   const i = S.templates.findIndex(x=>x.id===id);
   if(i<0) return;
   const d = S.templates[i];
+  const dl0 = dlActive();
   S.templates.splice(i,1);
+  /* the last workout a running deload waited on: the cycle closes with it */
+  const dlClosed = dl0 && !dlActive() ? dl0 : null;
   save(); render(); scheduleCloudSync();
-  undoToast(t('tplDelDone',{n:d.name}), ()=>{ S.templates.splice(i,0,d); scheduleCloudSync(); });
+  undoToast(t('tplDelDone',{n:d.name}), ()=>{
+    S.templates.splice(i,0,d);
+    if(dlClosed && dlClosed===S.deloads[S.deloads.length-1]) dlClosed.e = 0;
+    scheduleCloudSync();
+  });
 }
 function htmlTplEdit(){
   const d = S.templates.find(x=>x.id===V.editTpl);
@@ -430,8 +444,12 @@ function moveTplEx(id,i,dir){
   const j = i+dir;
   if(!d || j<0 || j>=d.ex.length) return;
   [d.ex[i],d.ex[j]] = [d.ex[j],d.ex[i]];
+  tidySS(d);
   save(); render();
 }
+/* the last slot has no partner: a superset flag there is hidden in the editor and
+   would silently link whatever is added next - in the editor and in a session */
+function tidySS(d){ const last = d.ex[d.ex.length-1]; if(last && last.ss) last.ss = false; }
 function bumpTplEx(id,i,f,delta){
   const d = S.templates.find(x=>x.id===id);
   if(!d || !d.ex[i]) return;
@@ -515,6 +533,7 @@ function addTplEx(id){
   openPicker(info=>{
     const d = S.templates.find(x=>x.id===id);
     if(!d) return;
+    tidySS(d);
     d.ex.push({ id:uid(), k:info.id, s:3, r:String(repsCfg(info.id).def) });
     save(); closeModal(); render();
     /* bring the new row's sets/reps controls into view so the defaults get adjusted */
@@ -534,10 +553,14 @@ function delTplEx(id,i){
   if(!d || !d.ex[i]) return;
   const e = d.ex[i];
   d.ex.splice(i,1);
+  /* the slot before took the last place: a superset flag there links nothing */
+  const prevSS = d.ex.length && d.ex[d.ex.length-1].ss ? d.ex[d.ex.length-1] : null;
+  tidySS(d);
   save(); render(); scheduleCloudSync();
   undoToast(t('woExRemoved',{n:exName(e.k,e.n)}), ()=>{
     const dd = S.templates.find(x=>x.id===id);
     if(dd) dd.ex.splice(Math.min(i, dd.ex.length), 0, e);
+    if(dd && prevSS && i===dd.ex.length-1) prevSS.ss = true;
     scheduleCloudSync();
   });
 }

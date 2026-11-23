@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.30.2'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.31.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -55,6 +55,7 @@ const T = {
   trkHint:'“In order” suggests the NEXT workout in rotation. “Free pick” is for by-place splits (gym / bar / home): no NEXT, no deload - each workout just shows its count and days since.',
   progEmpty:'No programs yet - tap “+ New program” below and build your split.',
   homeNoProg:'No programs - create one in the Programs tab.',
+  homeAllArch:'All your programs are in the archive. Bring one back or start a new one.', homeOpenArch:'Open programs',
   histEditTitle:'Edit workout',
   tplDup:'Duplicate', tplDupSuffix:'(copy)',
   woSec:'sec',
@@ -67,6 +68,19 @@ const T = {
   protRecovered:'Data recovered from backup storage ✓',
   protHint:'Data is mirrored to a second on-device storage - if one breaks, the other restores it. For real safety turn on cloud sync or copy a backup code now and then: those survive losing the phone.',
   updToast:'Updated to the latest version ✓',
+  setHaptics:'Haptics', woNoteBtn:'Note',
+  ghChanged:'The cloud backup was changed by another device since this one last synced. Bring that version here (workouts only this device has stay), or replace it with what is on this device?',
+  ghStale:'The cloud backup has not gone through since {d}.', ghStaleFix:'Check',
+  ghAuthToast:'GitHub refused the token - cloud sync has stopped. Reconnect it in Settings.',
+  syncAuth:'sync stopped - token', ghErrAuth:'Token refused - reconnect',
+  restorePhone:'This device: {n} workouts, the latest on {d}.', restorePhoneNone:'This device has no workouts yet.',
+  restoreKeeps:'{n} workout(s) only on this device will stay.',
+  codeHolds:'This code holds {n} workouts, the latest on {d}.', codeHoldsNone:'This code holds no workouts.',
+  dlNoMain:'Nothing to deload - start a program with workouts in it first.',
+  woCancelResumed:'Stop editing? The workout goes back to History exactly as it was saved.', woCancelResumedOk:'Stop editing',
+  obRestoreBtn:'New phone? Bring your data back', obRestoreT:'Bring your data back',
+  obRestoreB:'Moving from another phone? Paste a backup code, or connect the GitHub repository your workouts sync to and restore from there.',
+  obRestoreCode:'Paste a backup code', obRestoreCloud:'Restore from GitHub',
   setUnit:'Units',
   bwEnter:'Enter your body weight',
   woBwCol:'BW', woAddCol:'Added', woBwHint:'for stats only',
@@ -122,11 +136,12 @@ const T = {
   dlmStart:'Start deload',
   histMore:'Show more', bwLogNew:'+ Log weight',
   metricW:'Weight', metricVol:'Volume', metric1RM:'est. 1RM',
-  exMine:'Mine', exMineEmpty:'Exercises you have done will appear here. Browse “All” for now.',
+  exMine:'Mine', exNoMatch:'No exercise matches that.', exMineEmpty:'Exercises you have done will appear here. Browse “All” for now.',
   saveDone:'Save',
   bw:'Body weight', bwLog:'Log', bwMed7:'7-day median',
   plates:'Plate calculator', platesBar:'Bar', platesSide:'Per side',
-  platesRem:"{n} {u} per side doesn't fit standard plates", platesEmpty:'Empty bar',
+  platesRem:"{n} {u} per side doesn't fit standard plates", platesEmpty:'Empty bar', platesNoBar:'None',
+  platesBig:'More than a bar holds - check the number.', platesNone:'Tick the plates your gym has below.',
   platesAvail:'Plates available at the gym',
   superset:'Superset',
   dropTog:'Drop sets',
@@ -197,7 +212,7 @@ const T = {
   dlRemindTitle:'Time to deload', dlRemindSub:'{n} weeks of hard training',
   wdLabel:'Weekday', wdHint:'The assigned day shows on the home screen as TODAY. A missed day is simply skipped.',
   wd1:'Mo', wd2:'Tu', wd3:'We', wd4:'Th', wd5:'Fr', wd6:'Sa', wd7:'Su',
-  todayBadge:'TODAY', statWeekOf:'this week',
+  todayBadge:'TODAY', doneBadge:'DONE', statWeekOf:'this week',
   goalTitle:'Goal', goalHint:'Enter the est. 1RM you are aiming for (estimated one-rep max). The card will show how much is left.',
   goalLeft:'{n} to go', goalReached:'reached',
   goalEta:'at this pace, around {d}',
@@ -224,7 +239,7 @@ const T = {
   ob3T:'Your data, your phone', ob3B:'Everything lives on this phone. Grab a backup code in Settings - it brings it all back on a new one.',
   obNext:'Next', obDone:'Start',
   a2hsTitle:'Install as an app',
-  a2hsIos:'Safari: Share → Add to Home Screen. Works offline, full screen.',
+  a2hsIos:'Safari: Share (or ••• → Share) → Add to Home Screen, keep “Open as Web App” on. Works offline, full screen.',
   a2hsAnd:'Chrome: ⋮ menu → Install app. Works offline, full screen.',
   ghRestore:'Restore from cloud',
   ghRestoreFail:'Could not download the cloud backup: {why}',
@@ -265,7 +280,8 @@ const T = {
 
 function t(k, vars){
   let s = T[k] || k;
-  if(vars) for(const v in vars) s = s.replace('{'+v+'}', vars[v]);
+  /* split/join, not replace(): a name with $& or $' in it must come out as typed */
+  if(vars) for(const v in vars) s = s.split('{'+v+'}').join(String(vars[v]));
   return s;
 }
 /* one locale for every date and clock in the app */

@@ -30,8 +30,11 @@ function askAnswer(which){
 
 /* ======================= render core ======================= */
 function go(screen){
-  if(screen!==V.screen && screen==='history') V.histLimit = 20;
+  if(screen!==V.screen && screen==='history'){ V.histLimit = 20; V.archLimit = 20; }
   if(screen!==V.screen) V.progOrder = false; /* leaving Programs ends reorder mode */
+  /* the workout editor saves on every change but syncs on the way out - by its
+     Save button (closeTplEdit) or, here, by the tab bar */
+  if(V.screen==='tpledit' && screen!=='tpledit') scheduleCloudSync();
   V.screen = screen;
   render();
   /* entrance animation only on navigation, not on every re-render */
@@ -73,7 +76,7 @@ function renderTopbar(){
     h = `<button class="iconbtn" onclick="go('home')">‹</button>
          <div class="elapsed"><small>${label}</small><span id="elapsed-time">${el}</span></div>
          <button class="iconbtn danger" onclick="cancelWorkout()" aria-label="${t('woCancel')}">${ACT_ICONS.x}</button>
-         <button class="finishbtn" onclick="finishWorkout()">${t('woFinish')}</button>`;
+         <button class="finishbtn" onclick="finishWorkout()">${t('woFinish')}</button>` + woProgressBar();
   }else if(V.screen==='tpledit'){
     const d = S.templates.find(x=>x.id===V.editTpl);
     h = `<button class="iconbtn" onclick="closeTplEdit()">‹</button><h1>${d?esc(d.name):''}</h1>

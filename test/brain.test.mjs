@@ -314,11 +314,12 @@ describe('warmup ramp', () => {
 });
 
 describe('plate calculator', () => {
-  test('turning every plate off falls back to a sane set instead of an empty bar', () => {
+  test('turning every plate off: the calculator uses what the chips show, warm-ups keep a sane set', () => {
     const app = makeApp();
     app.S.plates.kg = [];
-    const ps = app.plateSet();
-    assert.ok(ps.length > 0, 'an empty plate list must not leave the calculator with nothing');
+    assert.equal(app.plateSet().length, 0, 'no plates ticked is no plates - the calculator says so');
+    const ps = app.warmPlates();
+    assert.ok(ps.length > 0, 'the warm-up ramp is never left with nothing');
     assert.deepEqual(ps, ps.slice().sort((a, b) => b - a), 'plates come biggest first');
   });
   test('the bar options follow the unit', () => {
@@ -659,7 +660,7 @@ describe('per-workout progress', () => {
     const st = app.folderProgStats(fid);
     assert.equal(st.n, 2);
     assert.equal(app.folderProgStats(other).n, 1);
-    assert.equal(st.perWeek, 1, 'two sessions across two weeks');
+    assert.equal(st.perWeek, 0.5, 'two sessions two weeks apart: one every two weeks');
   });
 });
 

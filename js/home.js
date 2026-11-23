@@ -30,6 +30,14 @@ function htmlHome(){
       <button class="minibtn" style="width:32px;min-height:32px;font-size:12px" onclick="S.a2hsOff=1; save(); render()">✕</button>
     </div>`;
   }
+  /* the cloud backup has not gone through for days (no signal, a refused token):
+     the pill turns orange, but a card is what gets noticed */
+  if(ghOn() && S.ghDirty && S.ghLast && Date.now()-S.ghLast > 3*864e5){
+    h += `<div class="card" style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="go('settings')">
+      <span style="flex:1;font-size:13px;font-weight:600;color:var(--orange);line-height:1.45">${t('ghStale',{d:fmtDate(new Date(S.ghLast).toISOString())})}</span>
+      <span class="btn small" style="background:var(--orange-bg);color:var(--orange)">${t('ghStaleFix')}</span>
+    </div>`;
+  }
   if(needBackupReminder()){
     h += `<div class="card" style="display:flex;align-items:center;gap:10px">
       <span style="flex:1;font-size:13px;font-weight:600;color:var(--orange)">${t('bakRemind')}</span>
@@ -73,10 +81,11 @@ function htmlHome(){
     h += `<div class="dlcard" onclick="endDeload()">
       <span class="dlttl">${t('dlActiveBanner')}</span>
       <span class="dlsub">${t('dlLeft',{n:dlRemaining(dl).length})} · ${t('dlSub')}</span></div>`;
-  }else if(S.dlEvery>0 && Date.now()>S.dlSnooze){
-    /* calendar reminder: N weeks since the last deload (or since training started) */
-    const anchor = dlLastStart() || (S.history.length ? new Date(S.history[S.history.length-1].date).getTime() : 0);
-    const wks = anchor ? Math.floor((Date.now()-anchor)/(7*864e5)) : 0;
+  }else if(S.dlEvery>0 && Date.now()>S.dlSnooze && mainId){
+    /* calendar reminder: weeks of continuous training since the last deload or
+       the last real break (hardWeeks) - not since the first workout ever, which
+       called the first day back after a layoff "17 weeks of hard training" */
+    const wks = Math.floor(hardWeeks() || 0);
     if(wks >= S.dlEvery){
       h += `<div class="dlcard" style="flex-direction:row;align-items:center;gap:10px" onclick="startDeload()">
         <span style="flex:1;display:flex;flex-direction:column;gap:2px">
@@ -88,7 +97,7 @@ function htmlHome(){
   }
   /* passive deload advisor: fires only when research-grade signals stack
      (see dlAdvice in deload.js) - one tap starts the deload, X snoozes 2 weeks */
-  const adv = dl ? null : dlAdvice();
+  const adv = (dl || !mainId) ? null : dlAdvice(); /* no main program: nothing a tap could deload */
   if(adv){
     h += `<div class="dlcard" style="flex-direction:row;align-items:center;gap:10px" onclick="startDeload()">
       <span style="flex:1;display:flex;flex-direction:column;gap:2px">
@@ -117,7 +126,8 @@ function htmlHome(){
   /* workout + full-cycle counters since the last deload - the "when to deload" gauge */
   const counts = tplCounts();
   /* the main-program star only matters when there is a choice (free splits opt out) */
-  const multi = showFolders.filter(f=>!f.free && S.templates.some(x=>x.folderId===f.id)).length > 1;
+  const pool = mainPool();
+  const multi = pool.length > 1;
   const cards = showFolders.map(f=>{
     const tpls = S.templates.filter(x=>x.folderId===f.id);
     if(!tpls.length) return '';
@@ -149,7 +159,15 @@ function htmlHome(){
       const idx = tpls.findIndex(x=>x.id===hw.tplId);
       if(idx>=0){ nextId = tpls[(idx+1)%tpls.length].id; break; }
     }
-    if(todayTpl) nextId = todayTpl.id;
+    /* today's planned workout already logged today reads DONE and the rotation
+       moves on - offering it again as TODAY sent the lifter back to the
+       workout they had just finished */
+    const doneToday = new Set(S.history.filter(h=>!h.arch && h.tplId && isTodayIso(h.date)).map(h=>h.tplId));
+    const todayDone = !!todayTpl && doneToday.has(todayTpl.id);
+    if(todayTpl && !todayDone) nextId = todayTpl.id;
+    /* whatever was done today reads DONE - planned for today or swapped in -
+       and is never offered again as next (a one-workout plan: nothing is) */
+    if(doneToday.has(nextId)) nextId = null;
     const cycles = Math.min(...tpls.map(d=>counts[d.id]||0));
     const rows = tpls.map(d=>{
       const dlDue = dl && dl.tpls.includes(d.id) && !dl.done.includes(d.id);
@@ -157,17 +175,18 @@ function htmlHome(){
       <span class="spn">${esc(d.name)}</span>
       ${dlDue?`<span class="dldot" title="${t('dlBadge')}"></span>`:''}
       ${counts[d.id]?`<span class="spcnt">${counts[d.id]}</span>`:''}
-      ${(f.id===mainId && d.wd && d!==todayTpl)?`<span class="spwd">${t('wd'+d.wd)}</span>`:''}
-      ${d.id===nextId?`<span class="nextchip">${todayTpl?t('todayBadge'):t('nextBadge')}</span>`:''}</button>`;
+      ${(f.id===mainId && d.wd && d!==todayTpl && d.id!==nextId && !doneToday.has(d.id))?`<span class="spwd">${t('wd'+d.wd)}</span>`:''}
+      ${doneToday.has(d.id)?`<span class="donechip">${t('doneBadge')}</span>`:''}
+      ${d.id===nextId?`<span class="nextchip">${(todayTpl && !todayDone)?t('todayBadge'):t('nextBadge')}</span>`:''}</button>`;
     }).join('');
     return `<div class="splitcard">
       <div class="sphead" onclick="openSplit('${f.id}')"><span class="sphn">${esc(f.name)} ›</span>
         ${cycles?`<span class="cyc" title="${t('dlCycles')}">${cycles}×</span>`:''}
-        ${multi?`<button class="mainbtn${f.id===mainId?' on':''}" onclick="event.stopPropagation();setMainFolder('${f.id}')" aria-label="${t('mainTitle')}">${ACT_ICONS.star}</button>`:''}</div>${rows}</div>`;
+        ${(multi && pool.includes(f))?`<button class="mainbtn${f.id===mainId?' on':''}" onclick="event.stopPropagation();setMainFolder('${f.id}')" aria-label="${t('mainTitle')}">${ACT_ICONS.star}</button>`:''}</div>${rows}</div>`;
   }).filter(Boolean);
   if(cards.length){
     h += `<h2 class="sec" style="display:flex;align-items:center"><span style="flex:1">${t('homeTemplates')}</span>
-      ${dl?'':`<button class="secbtn" onclick="startDeload()">${t('dlBtn')}</button>`}</h2>
+      ${(dl || !mainId)?'':`<button class="secbtn" onclick="startDeload()">${t('dlBtn')}</button>`}</h2>
       <div class="splitgrid">${cards.join('')}</div>`;
   }
   const loose = looseTemplates();
@@ -175,7 +194,11 @@ function htmlHome(){
     h += `<h2 class="sec">${activeFolders().length?t('folderNone'):t('homeTemplates')}</h2>` + loose.map(d=>tplBtn(d,false)).join('');
   }
   if(!cards.length && !loose.length){
-    h += `<div class="empty">${t('homeNoProg')}</div>`;
+    /* every program archived is not "no programs" - say where they went */
+    h += (S.folders.length && !activeFolders().length)
+      ? `<div class="empty">${t('homeAllArch')}
+          <button class="btn ghostbtn" style="margin:14px auto 0;max-width:260px" onclick="openArchive()">${ACT_ICONS.archive} ${t('homeOpenArch')}</button></div>`
+      : `<div class="empty">${t('homeNoProg')}</div>`;
   }
   return h;
 }

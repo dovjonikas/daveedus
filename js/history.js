@@ -87,7 +87,11 @@ function histListSection(){
   }
   if(arch.length){
     h += archHeadHtml(V.showArch, arch.length, 'V.showArch=!V.showArch; renderHistList()');
-    if(V.showArch) h += arch.slice(0,lim).map(histRowHtml).join('');
+    if(V.showArch){
+      const al = V.archLimit||20;
+      h += arch.slice(0,al).map(histRowHtml).join('');
+      if(arch.length>al) h += `<button class="btn ghostbtn" onclick="V.archLimit=(V.archLimit||20)+30; renderHistList()">${t('histMore')} (${arch.length-al})</button>`;
+    }
   }
   return h;
 }
@@ -98,14 +102,24 @@ function histListHtml(act, lim){
   const dls = S.deloads.slice().sort((a,b)=>b.s-a.s); /* newest first */
   const counts = dls.map(d=>{
     const prevEnd = Math.max(0, ...S.deloads.filter(x=>x.s<d.s).map(x=>x.e||x.s));
-    const byName = {};
+    /* the cycle is the program the deload rested (d.tpls): only its workouts
+       make up the rotations - an Abs day from a free program done once must
+       not turn four rounds of Upper/Lower into "1 cycle". Old records without
+       d.tpls fall back to the workout names. */
+    const mine = new Set(Array.isArray(d.tpls) ? d.tpls : []);
+    const by = new Map();
     let n = 0;
     for(const w of act){
       if(w.dl) continue;
       const ts = new Date(w.date).getTime();
-      if(ts > prevEnd && ts < d.s){ n++; byName[w.name] = (byName[w.name]||0)+1; }
+      if(!(ts > prevEnd && ts < d.s)) continue;
+      n++;
+      if(mine.size && !mine.has(w.tplId)) continue;
+      const key = mine.size ? w.tplId : w.name;
+      const cur = by.get(key) || { nm:w.name, c:0 }; /* newest first: the name it goes by now */
+      cur.c++; by.set(key, cur);
     }
-    const per = Object.keys(byName).map(nm=>({ nm, c:byName[nm] })).sort((a,b)=>b.c-a.c || a.nm.localeCompare(b.nm));
+    const per = [...by.values()].sort((a,b)=>b.c-a.c || a.nm.localeCompare(b.nm));
     const cycles = per.length ? Math.min(...per.map(x=>x.c)) : 0;
     return { n, per, cycles };
   });
@@ -136,7 +150,7 @@ function histRowHtml(w){
   if(open){
     detail = `<div class="histdetail">` + w.exercises.map(e=>
       `<div class="exl"><span class="n">${esc(e.name)}${e.note?` <em style="opacity:.8">- ${esc(e.note)}</em>`:''}</span>
-       <span class="s">${e.sets.map(s=>`<span class="tok">${fmtSet(s, e.k, e.mb)}</span>`).join(' ')}</span></div>`).join('') +
+       <span class="s">${e.sets.map(s=>`<span class="tok${s.warm?' w':''}">${fmtSet(s, e.k, e.mb)}</span>`).join(' ')}</span></div>`).join('') +
       `<div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
         <span style="color:var(--ghost);font-size:13px">${t('histVolume')}: ${Math.round(kg2u(vol))} ${unitL()}${w.dur?' · '+fmtTime(w.dur):''}</span>
         <div class="rowacts" style="margin-left:auto">
@@ -166,9 +180,14 @@ function continueWorkout(){
   if(S.active || !S.lastActive) return;
   const idx = S.history.findIndex(w=>w.id===S.lastActive.id);
   if(idx<0){ S.lastActive = null; save(); render(); return; }
+  /* what Continue takes apart is kept on the resumed session: leaving it with
+     ✕ (or starting another workout) puts the saved workout back exactly as it
+     was - entry, wave week, deload pass and ladder rung - instead of losing it */
+  const resumed = resumeSnapshot(S.history[idx]);
   S.history.splice(idx, 1);
   S.active = S.lastActive.act;
   S.active.rest = null; /* the old rest clock is long stale */
+  S.active.resumed = resumed;
   /* un-finishing restores any wave exactly as it was before the finish
      advanced (or auto-ended) it - the snapshot was taken pre-advance */
   for(const snap of (S.lastActive.waved||[])){
@@ -200,6 +219,48 @@ function continueWorkout(){
   S.lastActive = null;
   save(); scheduleCloudSync();
   go('workout');
+}
+/* the finished state Continue is about to roll back: the entry, the resume
+   snapshot (a deep copy - the live one becomes the session), and the post-finish
+   waves, deload record and ladder rungs */
+function resumeSnapshot(entry){
+  const la = S.lastActive;
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const post = { waves:{}, dl:null, lvls:[] };
+  for(const snap of (la.waved||[])) if(snap && snap.k) post.waves[snap.k] = S.waves[snap.k] ? clone(S.waves[snap.k]) : null;
+  const du = la.dl;
+  if(du){
+    const d = (du.ds && S.deloads.find(x=>x.s===du.ds)) || S.deloads[S.deloads.length-1];
+    if(d) post.dl = { ds:d.s, e:d.e, done:d.done.slice() };
+  }
+  const tpl = S.templates.find(x=>x.id===(la.act && la.act.tplId));
+  if(tpl) for(const snap of (la.lvls||[])){
+    const te = snap && tpl.ex.find(e=>e.id===snap.teId);
+    if(te) post.lvls.push({ teId:te.id, lvl:te.lvl, lvlN:te.lvlN, k:te.k, s:te.s, r:te.r, n:te.n });
+  }
+  return { entry:clone(entry), snap:clone(la), post };
+}
+/* leaving a resumed session without finishing it: the saved workout goes back
+   to History exactly as it was, with everything Continue rolled back re-applied */
+function restoreResumed(){
+  const r = S.active && S.active.resumed;
+  if(!r || !r.entry) return;
+  if(!S.history.some(h=>h.id===r.entry.id)) insertByDate(S.history, r.entry);
+  const p = r.post || {};
+  for(const k in (p.waves||{})){ if(p.waves[k]) S.waves[k] = p.waves[k]; else delete S.waves[k]; }
+  if(p.dl){
+    const d = S.deloads.find(x=>x.s===p.dl.ds);
+    if(d){ d.e = p.dl.e; d.done = p.dl.done.slice(); }
+  }
+  const tpl = S.templates.find(x=>x.id===r.entry.tplId);
+  if(tpl) for(const q of (p.lvls||[])){
+    const te = tpl.ex.find(e=>e.id===q.teId);
+    if(!te) continue;
+    te.lvl = q.lvl; te.lvlN = q.lvlN; te.k = q.k; te.s = q.s; te.r = q.r;
+    if(q.n) te.n = q.n; else delete te.n;
+  }
+  if(r.snap) S.lastActive = r.snap;
+  scheduleCloudSync();
 }
 function toggleArch(id){
   const w = S.history.find(x=>x.id===id);
@@ -272,15 +333,15 @@ function editHistSet(id,ei,si,f,v){
 function delHistSet(id,ei,si){
   const w = S.history.find(x=>x.id===id);
   if(!w || !w.exercises[ei]) return;
-  w.exercises[ei].sets.splice(si,1);
-  if(!w.exercises[ei].sets.length) w.exercises.splice(ei,1);
-  if(!w.exercises.length){
-    /* last set of the last exercise deleted - the workout itself is gone */
-    S.history = S.history.filter(x=>x.id!==id);
-    V.expanded = null;
-    save(); closeModal(); render(); scheduleCloudSync();
+  if(w.exercises.length===1 && w.exercises[ei].sets.length===1){
+    /* the last set of the last exercise: deleting it deletes the workout, so it
+       goes the way a workout is deleted - with an Undo that brings it back */
+    closeModal();
+    delHist(id);
     return;
   }
+  w.exercises[ei].sets.splice(si,1);
+  if(!w.exercises[ei].sets.length) w.exercises.splice(ei,1);
   save(); scheduleCloudSync();
   const b = $('#he-body');
   if(b) b.innerHTML = histEditBody(id);
@@ -289,7 +350,8 @@ function delHistSet(id,ei,si){
 /* ---- body weight ---- */
 function logWeight(n){
   if(isNaN(n) || n<=0 || n>(S.unit==='lb'?900:400)){ toast(t('bwEnter')); return false; }
-  S.weights.unshift({ id:uid(), date:new Date().toISOString(), kg:Math.round(u2kg(n)*10)/10 });
+  /* kept unrounded: 180.4 lb rounded to 0.1 kg would read back as 180.34 */
+  S.weights.unshift({ id:uid(), date:new Date().toISOString(), kg:Math.round(u2kg(n)*1e6)/1e6 });
   return true;
 }
 /* quick body-weight logging modal (opened from the home stat card or History):
@@ -340,7 +402,7 @@ function delWeightModal(id){
   undoToast(t('bwDelDone'), ()=>{
     insertByDate(S.weights, entry); scheduleCloudSync();
     reopenBw(($('#bwm-input')||{}).value); /* only if the sheet is still up */
-  });
+  }, true);
 }
 /* redraw the body-weight sheet in place, preserving the typed value - and only
    while it is actually open, so an Undo tapped from another screen stays put */
@@ -378,8 +440,40 @@ function platesUnit(){ return S.unit==='lb' ? 'lb' : 'kg'; }
 /* only the plates the user marked as available at their gym, biggest first */
 function plateSet(){
   const u = platesUnit();
-  const en = (S.plates && Array.isArray(S.plates[u]) && S.plates[u].length) ? S.plates[u] : PLATE_DEF[u];
-  return en.slice().sort((a,b)=>b-a);
+  /* all chips off means no plates - not the defaults behind the user's back */
+  const en = (S.plates && Array.isArray(S.plates[u])) ? S.plates[u] : PLATE_DEF[u];
+  return en.filter(p=>p>0).sort((a,b)=>b-a);
+}
+/* the warm-up ramp still needs plates to plan with while every chip is off
+   (mid-way through picking the few a gym has): the standard set stands in */
+function warmPlates(){
+  const ps = plateSet();
+  return ps.length ? ps : PLATE_DEF[platesUnit()].slice().sort((a,b)=>b-a);
+}
+/* the fewest plates that make one side EXACTLY. Biggest-first misses loads
+   (only 20s and 15s on hand: 30 a side is 15 + 15, not 20 and a gap); when
+   nothing fits exactly, the closest load under it and what is left over.
+   Small dynamic programme on 0.01-unit steps divided by the plates' gcd. */
+function platesFor(side, plates){
+  const ps = plates.filter(p=>p>0).map(p=>Math.round(p*100));
+  if(!ps.length || !(side>0)) return { used:[], rem:Math.max(0, side||0) };
+  const gcd = (a,b)=>{ while(b){ const t2 = a%b; a = b; b = t2; } return a; };
+  const g = ps.reduce(gcd);
+  const units = ps.map(p=>p/g);
+  const T = Math.floor(Math.round(side*100)/g);
+  const cnt = new Array(T+1).fill(Infinity), via = new Array(T+1).fill(-1);
+  cnt[0] = 0;
+  for(let a=1; a<=T; a++)
+    for(let j=0; j<units.length; j++){
+      const u = units[j];
+      if(u<=a && cnt[a-u]+1 < cnt[a]){ cnt[a] = cnt[a-u]+1; via[a] = j; }
+    }
+  let a = T;
+  while(a>0 && cnt[a]===Infinity) a--;
+  const used = [];
+  for(let x=a; x>0; x-=units[via[x]]) used.push(ps[via[x]]/100);
+  used.sort((p,q)=>q-p);
+  return { used, rem: Math.round((side - a*g/100)*100)/100 };
 }
 function togglePlate(p){
   const u = platesUnit();
@@ -405,13 +499,18 @@ function openPlates(xi){
       const s = ex.sets[i];
       if(!s.done){
         w = parseNum(s.w); /* already in display unit */
-        if(isNaN(w)){ const g = ghostFor(ex,i); if(g) w = kg2u(ghostW(ex,g)); }
+        /* what the set suggests - deload and comeback scaled, like its placeholder */
+        if(isNaN(w)){ const g = ghostFor(ex,i); if(g) w = kg2u(sugW(ex, s.warm, ghostW(ex,g))); }
+        if(isNaN(w) && ex.max && !s.warm){ const p = maxPlan(ex)[attemptNo(ex,i)]; if(p!=null) w = p; }
         break;
       }
     }
   }
   const bars = plateBars();
-  if(bars.indexOf(V.plateBar) < 0) V.plateBar = bars[0]; /* reset when unit changed */
+  const ex = (xi!=null && S.active) ? S.active.exercises[xi] : null;
+  /* a machine with a base weight stores plates only: no bar to take off */
+  if(ex && ex.base>0) V.plateBar = 0;
+  else if(bars.indexOf(V.plateBar) < 0 || (ex && V.plateBar===0)) V.plateBar = bars[0]; /* reset when unit changed */
   openModal(`<h3>${t('plates')}<button class="x" onclick="closeModal()">✕</button></h3>
     <div class="card">
       <input class="nameinput" id="pl-w" type="text" inputmode="decimal" value="${!isNaN(w)?fmtW(w):''}"
@@ -434,20 +533,21 @@ function openPlates(xi){
 function renderPlatesSeg(){
   const el = $('#pl-bars');
   if(!el) return;
-  el.innerHTML = plateBars().map(b=>
-    `<button class="${V.plateBar===b?'on':''}" onclick="V.plateBar=${b};renderPlatesSeg();renderPlates()">${b} ${unitL()}</button>`).join('');
+  /* 0 = no bar: a plate-loaded machine takes the plates straight on */
+  el.innerHTML = plateBars().concat(0).map(b=>
+    `<button class="${V.plateBar===b?'on':''}" onclick="V.plateBar=${b};renderPlatesSeg();renderPlates()">${b ? b+' '+unitL() : t('platesNoBar')}</button>`).join('');
 }
 function renderPlates(){
   const out = $('#pl-out');
   if(!out) return;
   const w = parseNum($('#pl-w').value);
   if(isNaN(w) || w<=0){ out.innerHTML = `<div class="empty" style="padding:12px">—</div>`; return; }
+  /* no bar holds a tonne - and a typo of 1e9 must not freeze the sheet */
+  if(w > (S.unit==='lb' ? 2200 : 1000)){ out.innerHTML = `<div class="empty" style="padding:12px">${t('platesBig')}</div>`; return; }
+  if(!plateSet().length){ out.innerHTML = `<div class="empty" style="padding:12px">${t('platesNone')}</div>`; return; }
   const side = (w - V.plateBar)/2;
   if(side <= 0){ out.innerHTML = `<div class="empty" style="padding:12px">${t('platesEmpty')} (${V.plateBar} ${unitL()})</div>`; return; }
-  const used = [];
-  let rem = side;
-  for(const p of plateSet()){ if(!(p > 0)) continue; while(rem >= p - 1e-9){ used.push(p); rem -= p; } }
-  rem = Math.round(rem*100)/100;
+  const { used, rem } = platesFor(side, plateSet());
   let html = `<div style="font-size:13px;color:var(--dim);font-weight:600;margin-bottom:8px">${t('platesSide')} - ${fmtW(side)} ${unitL()}:</div>`;
   html += used.length
     ? `<div style="font-size:24px;font-weight:800;color:var(--accent-soft)">${used.map(fmtW).join(' + ')}</div>`

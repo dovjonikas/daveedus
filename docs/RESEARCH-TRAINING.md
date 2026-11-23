@@ -167,7 +167,9 @@ being partly a skill that improves with practice.
 so every muscle is hit about twice a week, which is where high weekly volumes are
 practical to recover from within a session. Beyond that the app does not preach a
 frequency: it shows the facts. Program views report sessions per week
-(`folderProgStats().perWeek`), free-pick splits show "how often and how long ago", and
+(`folderProgStats().perWeek`, counted over the gaps between sessions: four weekly
+sessions are one a week, not four spread over the three weeks between the first and
+the last), free-pick splits show "how often and how long ago", and
 the History summary shows the average gap between training days. The evidence says the
 number that matters is weekly sets, and that is the one drawn in a band (section 2).
 
@@ -301,6 +303,13 @@ history the entry carries a max flag, and `isRecordEntry()` decides where it cou
 - **Records: yes, even on a deload pass.** The best lift, the rep-max table, the PR
   feed and the finish screen all see a made single. A miss is kept in the log and
   never becomes a record.
+
+A rep record means "the heaviest load for this many reps OR MORE". A set of 82.5 x 10
+also proves 82.5 for 8, so a later 82.5 x 8 is not a new 8-rep record, and the
+rep-max table leaves out any row a heavier set for more reps already covers
+(`repMaxRows()`, `prEvents()`). Records are judged a session at a time: a lift
+logged in two slots of one workout (a top set and a back-off) is one session and its
+back-off slot never sets a record against its own top set.
 - **Training: no.** The trend arrow, stall watch, fatigue check, wave, double
   progression, ghosts and charts all skip a test, for the grain-of-salt reasons above.
   A bad test morning must not read as a strength drop, and a single must not become
@@ -542,8 +551,18 @@ normal exercise (`lvlApply()`). `lvlCleanSession()` says whether every planned w
 set reached the top of the range; `finishWorkout()` counts two clean sessions in a row
 and moves the rung up, never down on its own, and any manual move wins. Time-based
 holds count seconds and are judged on total held and longest single hold. Added load
-on bodyweight lifts is logged as a plus and counted into total load everywhere, so a
-weighted dip and a bodyweight dip sit on one scale.
+on bodyweight lifts is logged as a plus and counted into total load for the 1RM and
+volume numbers, so a weighted dip and a bodyweight dip sit on one scale. Entries
+logged before any body weight existed hold only the added load, a different scale,
+so the total-load readers leave them out once a body weight is on file (`bwNeeded()`).
+Records on bodyweight lifts are judged on the load ADDED (`bestAddMax`): weighing
+two kilos more on the day moves the total, and that is not lifting more.
+
+A ladder can keep one exercise across rungs and tell them apart by name only (ab
+wheel from half range to kneeling to standing). Each such rung is its own lift for
+the trend and the per-workout progress (`labelSplit()`): moving up to the harder
+rung for fewer reps is progress, and comparing it with the easier rung's reps would
+read it as a fall.
 
 ---
 

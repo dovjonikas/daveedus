@@ -44,8 +44,9 @@ function woVolume(exs){
     if(isTimeEx(e.k)) return a;
     const add = (isBwEx(e.k) ? (e.bw||0) : 0) + (e.mb||0);
     const mul = e.x2 ? 2 : 1;
+    /* an assisted set logged with no body weight is -30 kg: it moved something, never less than nothing */
     return a + e.sets.filter(s=>!s.warm)
-      .reduce((b,s)=>b+(s.weight*mul+add)*s.reps, 0);
+      .reduce((b,s)=>b+Math.max(0, s.weight*mul+add)*s.reps, 0);
   }, 0);
 }
 /* estimated one-rep max from ONE set's total load. A single IS its own one-rep
@@ -77,6 +78,11 @@ function fmtDate(iso){
   return new Date(iso).toLocaleDateString(uiLocale(),
     { month:'short', day:'numeric', weekday:'short' });
 }
+/* is this ISO timestamp on today's date, in the device's own calendar */
+function isTodayIso(iso){ return new Date(iso).toDateString() === new Date().toDateString(); }
+function fmtDateY(iso){
+  return iso ? new Date(iso).toLocaleDateString(uiLocale(), { day:'numeric', month:'short', year:'numeric' }) : '—';
+}
 function daysAgoStr(iso){
   const one = 24*3600*1000;
   const a = new Date(iso); a.setHours(0,0,0,0);
@@ -86,6 +92,26 @@ function daysAgoStr(iso){
   if(n===1) return t('yesterday');
   return t('daysAgo',{n});
 }
+/* ===== haptics: a light tick under the finger when a set is checked =====
+   Android: navigator.vibrate(). iPhone: Safari has no vibrate(), but a native
+   switch control ticks when it is toggled - and since iOS 26.5 only when the
+   finger itself toggles it (script-made clicks were shut out). So a button that
+   should tick carries a hidden switch under a label that covers the button
+   (hapLabel): the real tap lands on the label, toggles the switch - the tick -
+   and the switch's change event runs the action. The button's own onclick
+   (hapClick) only acts when the button itself is the target, i.e. a keyboard
+   press, so the action never runs twice. Off with the setting. */
+function haptic(){
+  if(S.haptics===false) return;
+  /* only inside a real tap: browsers refuse (and log) a buzz without one */
+  if(navigator.userActivation && !navigator.userActivation.isActive) return;
+  try{ if(typeof navigator.vibrate==='function') navigator.vibrate(12); }catch(e){}
+}
+function hapLabel(action){
+  if(S.haptics===false) return '';
+  return `<label class="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1" onclick="event.stopPropagation()" onchange="${action}"></label>`;
+}
+function hapClick(action){ return S.haptics===false ? action : `if(event.target===this){${action}}`; }
 function toast(msg){
   const el = $('#toast');
   el.textContent = msg;
@@ -99,9 +125,12 @@ function toast(msg){
    It owns its own element: an incidental toast fired meanwhile must never take
    away the only way back, and the sheet layer covers it so a modal built on
    now-stale indices cannot be undone from underneath. */
-function undoToast(msg, restore){
+/* over: the sheet the deletion came from redraws itself from the data (the
+   body-weight list), so its Undo may sit on top of the sheet instead */
+function undoToast(msg, restore, over){
   const el = $('#undo');
   el.innerHTML = `<span class="um">${esc(msg)}</span><button id="undo-btn">${t('undoBtn')}</button>`;
+  el.classList.toggle('over', !!over);
   el.classList.add('show');
   const hide = ()=>{ el.classList.remove('show'); clearTimeout(undoToast._t); };
   $('#undo-btn').onclick = ()=>{ hide(); restore(); save(); render(); };

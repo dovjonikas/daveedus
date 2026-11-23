@@ -166,7 +166,8 @@ function muscleBalanceHtml(){
     for(const e of h.exercises){
       const info = exInfo(e.k);
       const g = info ? info.g : 'other';
-      counts[g] = (counts[g]||0) + e.sets.filter(s=>!s.warm).length;
+      /* a set with no reps (a missed max attempt) was tried, not done */
+      counts[g] = (counts[g]||0) + e.sets.filter(s=>!s.warm && s.reps>0).length;
     }
   }
   const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
@@ -428,13 +429,17 @@ function trackSeries(k){
   for(let i=S.history.length-1; i>=0; i--){
     const w = S.history[i];
     if(w.arch || w.dl) continue;
+    /* one point per SESSION: a lift in two slots (top set + back-off) is one
+       session, and its point is the better slot's top set */
+    let v = null;
     for(const e of w.exercises){
-      if(!e.max && (e.k===k || (e.name && e.name.trim().toLowerCase()===nm))){
-        const work = e.sets.filter(s=>!s.warm && !s.drop);
-        if(!work.length) continue;
-        pts.push({ ts:new Date(w.date).getTime(), v:Math.max(...work.map(s=>tm?s.reps:s.weight*(e.x2?2:1)+(e.mb||0))) });
-      }
+      if(e.max || !(e.k===k || (e.name && e.name.trim().toLowerCase()===nm))) continue;
+      const work = e.sets.filter(s=>!s.warm && !s.drop);
+      if(!work.length) continue;
+      const x = Math.max(...work.map(s=>tm?s.reps:s.weight*(e.x2?2:1)+(e.mb||0)));
+      v = v==null ? x : Math.max(v, x);
     }
+    if(v!=null) pts.push({ ts:new Date(w.date).getTime(), v });
   }
   return pts;
 }
@@ -459,18 +464,43 @@ function sparkSVG(vals){
    A max test in the session is left out - it is a measurement, not training
    (see isRecordEntry); the tested value reaches "where the lift is now" through
    currentE1rm instead. */
-function sessionE1rm(w, k, nm){
-  let v = 0;
+/* o.needBw: leave out bodyweight entries logged with no body weight (see
+   bwNeeded). o.strict: match the entry NAME only - one rung of a ladder that
+   shares its exercise with the other rungs (see labelSplit).
+   Returns the best value and the name of the entry it came from. */
+function sessionE1rmAt(w, k, nm, o){
+  let v = 0, n = null;
   for(const e of w.exercises){
     if(e.max) continue;
-    if(!(e.k===k || (e.name && e.name.trim().toLowerCase()===nm))) continue;
+    const en = (e.name||'').trim().toLowerCase();
+    if(o && o.strict ? en!==nm : !(e.k===k || (e.name && en===nm))) continue;
+    if(o && o.needBw && e.bw==null && isBwEx(e.k)) continue;
     const work = e.sets.filter(s=>!s.warm && !s.drop && s.reps>0);
     if(!work.length) continue;
     const add = (isBwEx(e.k) ? (e.bw||0) : 0) + (e.mb||0);
     const mul = e.x2 ? 2 : 1;
-    v = Math.max(v, ...work.map(s=>e1rmOf(s.weight*mul+add, s.reps)));
+    const x = Math.max(...work.map(s=>e1rmOf(s.weight*mul+add, s.reps)));
+    if(x > v){ v = x; n = en; }
   }
-  return v;
+  return { v, n };
+}
+function sessionE1rm(w, k, nm, o){ return sessionE1rmAt(w, k, nm, o).v; }
+/* a bodyweight lift with a body weight on file anywhere: its total-load
+   numbers (1RM, volume, best set) leave out the entries logged before any
+   body weight existed - their "total" is only the added load, another scale */
+function bwNeeded(k, nm){
+  if(!isBwEx(k)) return false;
+  return S.history.some(h=>!h.arch && h.exercises.some(e=>e.bw!=null &&
+    (e.k===k || (e.name && e.name.trim().toLowerCase()===nm))));
+}
+/* does a ladder use this exercise on two rungs, told apart only by name (Ab
+   Wheel half / kneeling / standing)? Then each rung is its own lift: moving
+   up to a harder rung for fewer reps is progress, not a fall. */
+function labelSplit(k){
+  return S.templates.some(tp=>tp.ex.some(e=>{
+    const L = lvlsOf(e);
+    return !!L && L.filter(v=>v.k===k).length > 1;
+  }));
 }
 /* direction of a run of numbers: compare the first half against the last, with
    a 1.5% dead band so noise does not read as a trend. null = too few points. */
@@ -497,6 +527,7 @@ function e1rmSeries(k){
   const info = exInfo(k);
   const nm = (info?info.n:k).trim().toLowerCase();
   const prog = programOfSession();
+  const o = { needBw: bwNeeded(k, nm) };
   const pts = [];
   for(let i=S.history.length-1; i>=0; i--){
     const w = S.history[i];
@@ -504,10 +535,10 @@ function e1rmSeries(k){
     /* ONE point per SESSION: a lift logged twice in a workout (top set + back-off
        slot, an added duplicate) must not count as two sessions - every window
        downstream (trend, stall, fatigue, ETA) is denominated in sessions */
-    const v = sessionE1rm(w, k, nm);
-    /* v=0 happens on bodyweight lifts logged before any body weight existed -
-       an artifact, not form; letting it in fabricates trends and ETAs */
-    if(v > 0) pts.push({ ts:new Date(w.date).getTime(), v, p:prog(w) });
+    const r = sessionE1rmAt(w, k, nm, o);
+    /* a bodyweight entry with no body weight on file is left out (o.needBw):
+       its added load alone is another scale, and would fabricate trends */
+    if(r.v > 0) pts.push({ ts:new Date(w.date).getTime(), v:r.v, p:prog(w), n:r.n });
   }
   return pts;
 }
@@ -520,8 +551,11 @@ function e1rmSeries(k){
    deload advisor); where the lift IS stays on every program (recentSeries). */
 function programSeries(k){
   const all = e1rmSeries(k);
-  const p = all.length ? all[all.length-1].p : null;
-  return p==null ? all : all.filter(x=>x.p===p);
+  if(!all.length) return all;
+  const last = all[all.length-1];
+  const out = last.p==null ? all : all.filter(x=>x.p===last.p);
+  /* a ladder rung that shares its exercise with the others is its own lift */
+  return labelSplit(k) ? out.filter(x=>x.n===last.n) : out;
 }
 /* "where the lift is NOW" for the goal row and the ETA - the best of the
    current-form window, so the bar and the projected date agree on one number */
@@ -693,42 +727,59 @@ function openGoalEdit(k){
 }
 function saveGoal(k){
   const v = parseNum(($('#goal-in')||{}).value);
-  const kg = (!isNaN(v) && v>0) ? Math.min(1000, Math.round(u2kg(v)*10)/10) : 0;
+  /* kept unrounded: 245 lb rounded to 0.1 kg would come back as 244.9 */
+  const kg = (!isNaN(v) && v>0) ? Math.min(1000, Math.round(u2kg(v)*1e6)/1e6) : 0;
   if(!S.goals) S.goals = {};
   if(kg) S.goals[k] = kg; else delete S.goals[k];
   save(); closeModal(); render(); scheduleCloudSync();
 }
 
-/* ---- PR feed: rep-specific records ("the record at those reps") ---- */
-/* one pass oldest→newest; a PR = set beating the best earlier weight at that exact rep
-   count. The exercise's first-ever session only sets the baseline (no PR flood). */
+/* ---- PR feed: rep records ("the heaviest you have gone for that many reps") ----
+   One pass oldest -> newest, a SESSION at a time. A record at r reps must beat
+   every earlier set of r OR MORE reps: after 82.5 x 10, an 82.5 x 8 is nothing
+   new. Inside a session only sets no heavier set of that session out-repped
+   can count, and a lift logged in two slots is one session - its back-off
+   slot never sets a record against its own top set. The lift's first session
+   only sets the baseline (no PR flood). Bodyweight lifts are judged on the
+   load ADDED: weighing more on the day is not a record. */
 function prEvents(){
   const best = {}, seen = {};
   const events = [];
   for(let i=S.history.length-1; i>=0; i--){
     const w = S.history[i];
     if(w.arch) continue;
+    const sess = {};
     for(const e of w.exercises){
       if(!isRecordEntry(w, e)) continue;  /* a deload pass sets no records - a max test on it does */
       if(!e.k || isTimeEx(e.k)) continue; /* seconds are not reps */
       const work = e.sets.filter(s=>!s.warm && !s.drop && s.reps>0);
       if(!work.length) continue;
-      const m = best[e.k] || (best[e.k]={});
-      const had = seen[e.k]; seen[e.k] = 1;
       const bwKind = isBwEx(e.k);
-      const add = (bwKind ? (e.bw||0) : 0) + (e.mb||0); /* records use TOTAL load */
+      const add = (bwKind ? (e.bw||0) : 0) + (e.mb||0); /* the feed SHOWS total load */
       const mul = e.x2 ? 2 : 1;
-      const top = {};
+      const top = sess[e.k] || (sess[e.k] = { name:e.name, r:{} });
       for(const s of work){
         const tot = s.weight*mul + add;
-        if(!(s.reps in top) || tot>top[s.reps].tot)
-          top[s.reps] = { tot, bw:(bwKind && e.bw!=null)?e.bw:null, add:s.weight };
+        const cmp = bwKind ? s.weight*mul + (e.mb||0) : tot;
+        const cur = top.r[s.reps];
+        if(!cur || cmp>cur.cmp || (cmp===cur.cmp && tot>cur.tot))
+          top.r[s.reps] = { cmp, tot, bw:(bwKind && e.bw!=null)?e.bw:null, add:s.weight };
       }
-      for(const r in top){
-        if(had && (!(r in m) || top[r].tot>m[r]))
-          events.push({ k:e.k, name:e.name, w:top[r].tot, bw:top[r].bw, add:top[r].add, r:+r, d:w.date });
-        if(!(r in m) || top[r].tot>m[r]) m[r] = top[r].tot;
+    }
+    for(const k in sess){
+      const m = best[k] || (best[k] = {});
+      const had = seen[k]; seen[k] = 1;
+      const atLeast = r => { let b = -Infinity; for(const q in m) if(+q>=r && m[q]>b) b = m[q]; return b; };
+      const front = [];
+      let roof = -Infinity;
+      for(const r of Object.keys(sess[k].r).map(Number).sort((a,b)=>b-a)){
+        const x = sess[k].r[r];
+        if(x.cmp > roof){ front.push([r, x]); roof = x.cmp; }
       }
+      for(const [r, x] of front)
+        if(had && x.cmp>atLeast(r))
+          events.push({ k, name:sess[k].name, w:x.tot, bw:x.bw, add:x.add, r, d:w.date });
+      for(const [r, x] of front) if(!(r in m) || x.cmp>m[r]) m[r] = x.cmp;
     }
   }
   return events.slice(-8).reverse();
@@ -787,15 +838,22 @@ function maxTests(k){
    no longer exists (deleted and re-created). A session that belongs to another
    live workout is never borrowed by name: a new program's "Upper A" must not
    collect the archived program's "Upper A". */
-function tplSessions(tplId, withDl){
-  const tpl = S.templates.find(x=>x.id===tplId);
-  const nm = tpl ? tpl.name.trim().toLowerCase() : null;
+/* who a session belongs to: its own workout while that exists. A session
+   whose workout is gone goes to the ONE live workout with its name, and to
+   nobody when two share it - the new program's Upper A and the archived
+   one's are both live, and neither may collect the other's past. */
+function ownerMap(){
   const live = new Set(S.templates.map(x=>x.id));
-  return S.history.filter(w=>{
-    if(w.arch) return false;
-    if(w.dl && !withDl) return false;
-    return w.tplId===tplId || (nm && !live.has(w.tplId) && (w.name||'').trim().toLowerCase()===nm);
-  });
+  const byName = new Map();
+  for(const x of S.templates){
+    const n = (x.name||'').trim().toLowerCase();
+    byName.set(n, byName.has(n) ? null : x.id);
+  }
+  return w => live.has(w.tplId) ? w.tplId : (byName.get((w.name||'').trim().toLowerCase()) || null);
+}
+function tplSessions(tplId, withDl){
+  const own = ownerMap();
+  return S.history.filter(w=>!w.arch && (withDl || !w.dl) && own(w)===tplId);
 }
 /* headline numbers for one template. avgGap is the real cadence: how many days
    actually pass between doing this workout, which is what tells you whether a
@@ -840,7 +898,12 @@ function tplExRows(tplId){
   ss.forEach(w=>w.exercises.forEach(e=>add(e.k)));
   return order.map(k=>{
     const info = exInfo(k);
-    const nm = (info?info.n:k).trim().toLowerCase();
+    const slot = tpl && tpl.ex.find(e=>e.k===k);
+    /* a ladder rung that shares its exercise with the other rungs is measured
+       on its own: the new, harder rung starts over instead of reading as a fall */
+    const lab = (slot && labelSplit(k)) ? exName(k, slot.n).trim().toLowerCase() : null;
+    const nm = lab || (info?info.n:k).trim().toLowerCase();
+    const o = { needBw: bwNeeded(k, nm), strict: !!lab };
     const tm = isTimeEx(k);
     const pts = [];                       /* oldest -> newest, within this workout */
     for(let i=ss.length-1; i>=0; i--){
@@ -848,14 +911,15 @@ function tplExRows(tplId){
       let v = 0;
       if(tm){
         for(const e of w.exercises){
-          if(!(e.k===k || (e.name && e.name.trim().toLowerCase()===nm))) continue;
+          const en = (e.name||'').trim().toLowerCase();
+          if(lab ? en!==nm : !(e.k===k || (e.name && en===nm))) continue;
           for(const s of e.sets) if(!s.warm && !s.drop) v = Math.max(v, s.reps);
         }
-      }else v = sessionE1rm(w, k, nm);
+      }else v = sessionE1rm(w, k, nm, o);
       if(v > 0) pts.push(v);
     }
     const n = pts.length;
-    return { k, name: info ? info.n : k, tm, n,
+    return { k, name: lab ? exName(k, slot.n) : (info ? info.n : k), tm, n,
              first: n ? pts[0] : 0,
              now:   n ? pts[n-1] : 0,
              best:  n ? Math.max.apply(null, pts) : 0,
@@ -930,7 +994,7 @@ function openExFromTpl(k){
   const tpl = S.templates.find(x=>x.id===V.progTpl);
   openExDetailByKey(k);
   if(tpl){
-    V.exTplFilter = tpl.name;
+    V.exTplFilter = 'id:'+tpl.id; /* the workout itself, whatever it or its namesakes are called */
     V.exDetailFrom = 'woprog';
   }
   render();
@@ -943,12 +1007,9 @@ function openExFromTpl(k){
    name fallback so a re-created workout stays in the block - only for sessions
    whose own workout is gone, never one that lives in another program */
 function folderSessions(fid){
-  const tpls = S.templates.filter(x=>x.folderId===fid);
-  const ids = new Set(tpls.map(x=>x.id));
-  const names = new Set(tpls.map(x=>x.name.trim().toLowerCase()));
-  const live = new Set(S.templates.map(x=>x.id));
-  return S.history.filter(w=>!w.arch && !w.dl &&
-    (ids.has(w.tplId) || (!live.has(w.tplId) && names.has((w.name||'').trim().toLowerCase()))));
+  const ids = new Set(S.templates.filter(x=>x.folderId===fid).map(x=>x.id));
+  const own = ownerMap();
+  return S.history.filter(w=>!w.arch && !w.dl && ids.has(own(w)));
 }
 function folderProgStats(fid){
   const ss = folderSessions(fid);
@@ -961,9 +1022,14 @@ function folderProgStats(fid){
   out.avgVol = out.vol/n;
   const durs = ss.map(w=>w.dur||0).filter(d=>d>0);
   if(durs.length) out.avgDur = Math.round(durs.reduce((a,b)=>a+b,0)/durs.length);
-  out.weeks = Math.round((new Date(out.last).getTime() - new Date(out.first).getTime())/(7*864e5)*10)/10;
-  /* one session is not a rate; from two on, count the span it actually covered */
-  if(out.weeks > 0.5) out.perWeek = Math.round(n/out.weeks*10)/10;
+  /* one session is not a rate. n sessions sit n-1 gaps apart: four weekly
+     sessions span three weeks, but they are four weeks of training at once a
+     week - not 4/3 a week */
+  if(n > 1){
+    const span = (new Date(out.last).getTime() - new Date(out.first).getTime())/(7*864e5);
+    out.weeks = Math.round(span*n/(n-1)*10)/10;
+    if(span > 0.5) out.perWeek = Math.round((n-1)/span*10)/10;
+  }
   return out;
 }
 /* every lift a program trained, with where it started and ended INSIDE that
@@ -973,12 +1039,15 @@ function folderProgStats(fid){
 function folderLifts(fid){
   const ss = folderSessions(fid);
   const series = new Map();               /* k -> [{ts, v}] oldest -> newest */
+  const needBw = new Map();
   for(let i=ss.length-1; i>=0; i--){
     const w = ss[i];
     const seen = new Set();
     for(const e of w.exercises){
       if(seen.has(e.k) || isTimeEx(e.k)) continue;
-      const v = sessionE1rm(w, e.k, exName(e.k).trim().toLowerCase());
+      const nm = exName(e.k).trim().toLowerCase();
+      if(!needBw.has(e.k)) needBw.set(e.k, bwNeeded(e.k, nm));
+      const v = sessionE1rm(w, e.k, nm, { needBw: needBw.get(e.k) });
       if(v <= 0) continue;
       seen.add(e.k);
       if(!series.has(e.k)) series.set(e.k, []);

@@ -48,27 +48,37 @@ function dlLastStart(){
 }
 /* MAIN program: the split deload (and future self-regulation features) anchors to.
    User-picked among the pinned home cards; falls back to the first shown card. */
-function mainFolderId(){
-  /* free (pick-by-place) splits and archived programs never anchor deload or the weekday plan */
-  const own = activeFolders().filter(f=>!f.free);
+/* the programs that can be MAIN: in use (not archived), not free-pick, and with
+   at least one workout that has exercises - an empty program has nothing to plan
+   or deload. The pinned ones, when any are pinned. */
+function mainPool(){
+  const own = activeFolders().filter(f=>!f.free && S.templates.some(tp=>tp.folderId===f.id && tp.ex.length));
   const pinned = own.filter(f=>f.pinned);
-  const pool = pinned.length ? pinned : own;
+  return pinned.length ? pinned : own;
+}
+function mainFolderId(){
+  const pool = mainPool();
   if(S.mainFolder && pool.some(f=>f.id===S.mainFolder)) return S.mainFolder;
   return pool.length ? pool[0].id : null;
 }
+/* fix the star on the program that is main right now, before the pool changes
+   (a program restored, pinned or imported) - with no star ever set the role
+   would otherwise jump to whichever program sits first */
+function pinMain(){ const m = mainFolderId(); if(m) S.mainFolder = m; }
 function setMainFolder(id){
   const f = S.folders.find(x=>x.id===id);
   if(!f) return;
   S.mainFolder = id;
-  save(); render();
+  save(); render(); scheduleCloudSync();
   toast(t('mainSet',{n:f.name}));
 }
 /* deload suggestion from a previous load (kg), rounded to the plate step;
    assisted (negative) loads are left alone - scaling them would make the set harder */
-function dlW(kg){
+/* pct = the share the running deload pass pinned at its start (S.active.dlp) */
+function dlW(kg, pct){
   if(kg<=0) return kg;
   const d = dlActive();
-  let p = (d && d.pct) || DL_FACTOR;
+  let p = pct || (d && d.pct) || DL_FACTOR;
   if(p>=1) return kg; /* "same weight, fewer sets" deload - loads untouched, no rounding drift */
   if(kg < DL_LIGHT_KG) p = Math.max(p, DL_LIGHT_FLOOR); /* light/isolation: gentle trim only */
   return scaleLoad(kg, p);
@@ -78,13 +88,13 @@ function startDeload(){
   if(dlActive()) return;
   const fid = mainFolderId();
   const f = S.folders.find(x=>x.id===fid);
-  if(!f || !S.templates.some(tp=>tp.folderId===fid)) return;
+  if(!f){ toast(t('dlNoMain')); return; } /* say why instead of doing nothing */
   V.dlm = { pct:DL_FACTOR, vol:1 };
   /* say out loud WHICH program gets the deload - with several programs the
      star on Home decides, and that must not be a surprise */
-  const count = S.templates.filter(tp=>tp.folderId===fid).length;
-  const multi = activeFolders().filter(x=>S.templates.some(tp=>tp.folderId===x.id)).length > 1;
-  const scope = t('dlmScope',{c:count, n:f.name}) + (multi ? ' ' + t('dlmScopeStar') : '');
+  const count = S.templates.filter(tp=>tp.folderId===fid && tp.ex.length).length;
+  const multi = mainPool().length > 1; /* the same test that draws the star on Home */
+  const scope = t('dlmScope',{c:count, n:esc(f.name)}) /* a shared program's name lands in innerHTML */ + (multi ? ' ' + t('dlmScopeStar') : '');
   openModal(`<h3>${t('dlBtn')} · ${esc(f.name)}<button class="x" onclick="closeModal()">✕</button></h3>
     <div style="color:var(--accent-soft);font-size:13px;font-weight:600;line-height:1.45;margin:0 4px 10px">${scope}</div>
     <div style="color:var(--dim);font-size:13px;line-height:1.45;margin:0 4px 14px">${t('dlmHow')}</div>
@@ -119,7 +129,8 @@ function renderDlm(){
 function confirmDeload(){
   if(dlActive()){ closeModal(); return; }
   const fid = mainFolderId();
-  const tpls = S.templates.filter(tp=>tp.folderId===fid).map(tp=>tp.id);
+  /* an empty workout can never be logged, so it could never get its pass */
+  const tpls = S.templates.filter(tp=>tp.folderId===fid && tp.ex.length).map(tp=>tp.id);
   if(!tpls.length){ closeModal(); return; }
   const o = V.dlm || { pct:DL_FACTOR, vol:1 };
   S.deloads.push({ s:Date.now(), e:0, tpls, done:[], pct:o.pct, vol:o.vol });

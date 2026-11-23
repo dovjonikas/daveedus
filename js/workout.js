@@ -37,8 +37,18 @@ function ghostW(ex, g){
   return d ? Math.max(0, g.weight + d) : g.weight;
 }
 function newSet(extra){ return Object.assign({ w:'', r:'', warm:false, drop:false, fail:false, done:false, cls:'' }, extra||{}); }
+/* where a template slot sits among the slots of the same lift, and whether its
+   ladder rungs share this lift (then only the rung label tells them apart) */
+function slotOf(k, tplId, teId){
+  const tpl = (tplId && teId) ? S.templates.find(x=>x.id===tplId) : null;
+  const i = tpl ? tpl.ex.findIndex(e=>e.id===teId) : -1;
+  if(i<0) return null;
+  const te = tpl.ex[i], L = lvlsOf(te);
+  return { te:teId, nth:tpl.ex.slice(0,i).filter(e=>e.k===k).length,
+           strict: !!L && L.filter(v=>v.k===k).length > 1 };
+}
 function buildActiveEx(k, name, sets, reps, ss, tplId, alts, pnote, rt, x2, teId, base, dp){
-  const last = lastForExercise(k, name, tplId);
+  const last = lastForExercise(k, name, tplId, slotOf(k, tplId, teId));
   const ex = { id:uid(), k, name, targetSets:sets, targetReps:reps, note:'', ss:!!ss, last,
     baseK:k, alts:(alts||[]).slice(), stash:{}, tplId:tplId||null,
     pnote:pnote||'', notePerm:false, prevOrder:(last && last.order) ? last.order : 0,
@@ -69,7 +79,7 @@ function swapExercise(xi, toKey){
   }else{
     ex.name = exName(toKey);
     ex.note = '';
-    ex.last = lastForExercise(toKey, ex.name, ex.tplId);
+    ex.last = lastForExercise(toKey, ex.name, ex.tplId, ex.teId ? { te:ex.teId } : null);
     ex.sets = Array.from({length:ex.targetSets}, ()=>newSet());
     ex.bw = isBwEx(toKey) ? (latestBw()!=null?latestBw():(ex.last&&ex.last.bw!=null?ex.last.bw:null)) : undefined;
     /* each machine keeps its own starting weight - never inherit the old variant's */
@@ -79,7 +89,9 @@ function swapExercise(xi, toKey){
   }
   ex.k = toKey;
   if(toKey!==ex.baseK && !ex.alts.includes(toKey)) ex.alts.push(toKey);
-  if(S.active.rest && S.active.rest.key.split('-')[0]===String(xi)) S.active.rest = null;
+  /* the rest clock keeps running - the machine was taken, the rest was not.
+     Its bar shows under a DONE set only, so it never hangs off the new
+     variant's untouched rows */
   S.active.curEx = ex.id;
   updateExDone(ex);
   save(); render();
@@ -229,20 +241,31 @@ function ghostText(g, tm, bw){
   if(bw) return (g.weight ? (g.weight>0?'+':'')+wu(g.weight,true)+' ' : '') + '× ' + g.reps;
   return wu(g.weight,true) + ' × ' + g.reps;
 }
-function lastForExercise(k, name, tplId){
+/* slot = { te, nth, strict } for a template slot: the slot's id (entries carry
+   it since v2.31), its place among same-lift slots (older entries), and strict
+   when ladder rungs share one exercise and only the rung label tells them apart */
+function lastForExercise(k, name, tplId, slot){
   const nm = (name||'').trim().toLowerCase();
-  /* a max test is never a ghost: next session repeats the training sets,
-     not a single at a hundred percent */
-  const match = e => (e.k===k || (nm && e.name && e.name.trim().toLowerCase()===nm))
-                     && e.sets && e.sets.length && !e.max;
+  const sl = slot || {};
+  const named = e => !!nm && !!e.name && e.name.trim().toLowerCase()===nm;
+  /* a max test is never a ghost: next session repeats the training sets, not a
+     single at a hundred percent - and a warm-up-only entry is no reference for
+     work sets either */
+  const match = e => (sl.strict ? named(e) : (e.k===k || named(e)))
+                     && e.sets && e.sets.some(s=>!s.warm) && !e.max;
+  const pack = (h, e, same) => ({ date:h.date, sets:e.sets, note:e.note||'', bw:e.bw, mb:e.mb||0, order:e.order||0, sameTpl:same });
   /* prefer the last session of the SAME workout - exercise order/fatigue context matters.
      Deload sessions are skipped, so after a deload the ghosts return to real loads. */
   if(tplId){
     for(const h of S.history){
       if(h.arch || h.dl || h.tplId!==tplId) continue;
-      for(const e of h.exercises){
-        if(match(e)) return { date:h.date, sets:e.sets, note:e.note||'', bw:e.bw, mb:e.mb||0, order:e.order||0, sameTpl:true };
-      }
+      const ms = h.exercises.filter(match);
+      if(!ms.length) continue;
+      /* one lift in two slots (top set + back-off): each slot is its own entry */
+      const e = (sl.te && ms.find(x=>x.te===sl.te))
+             || (ms.length>1 && sl.nth ? ms.filter(x=>!x.te || x.te===sl.te)[sl.nth] : null)
+             || ms[0];
+      return pack(h, e, true);
     }
   }
   /* fallback: any workout that had this exercise (marked as approximate in the UI) */
@@ -279,14 +302,21 @@ function startWorkout(tplId, replace){
     ask(t('woSwitchConfirm'), t('woSwitchOk'), ()=>startWorkout(tplId, true), { danger:true });
     return;
   }
+  if(S.active) discardActive(); /* confirmed above - a resumed session hands its workout back */
   /* on a deload pass with "half sets" picked, plan half the sets (min 1 per exercise) */
   const isDl = dlForTpl(tpl.id);
-  const dlv = isDl ? ((dlActive()||{}).vol || 1) : 1;
+  const dla = isDl ? (dlActive()||{}) : {};
+  const dlv = isDl ? (dla.vol || 1) : 1;
   const dls = n => Math.max(1, Math.ceil(n*dlv));
   S.active = {
     tplId: tpl.id, name: tpl.name, startedAt: new Date().toISOString(), rest:null,
     dl: isDl ? 1 : 0, /* pinned at start: starting or ending a deload mid-session must not re-label THIS session */
-    exercises: tpl.ex.map(e => buildActiveEx(e.k, exName(e.k,e.n), dls(e.s), e.r, e.ss, tpl.id, e.alts, e.pnote, e.rt, e.x2, e.id, e.base, e.dp))
+    /* the deload pass keeps the load and volume it started with, even if the
+       deload is ended (or closes itself) before this session is finished */
+    ...(isDl ? { dlp:dla.pct || DL_FACTOR, dlv } : {}),
+    /* a superset flag on the last slot has no partner - never let it grab
+       whatever is added to the session later */
+    exercises: tpl.ex.map((e,i) => buildActiveEx(e.k, exName(e.k,e.n), dls(e.s), e.r, e.ss && i < tpl.ex.length-1, tpl.id, e.alts, e.pnote, e.rt, e.x2, e.id, e.base, e.dp))
   };
   /* one-shot ghosts: extra exercises logged LAST session of this template that are
      not part of it - shown faded at the bottom; ignored once, they vanish (they
@@ -294,7 +324,8 @@ function startWorkout(tplId, replace){
   const lastW = S.history.find(h=>h.tplId===tpl.id && !h.arch);
   if(lastW){
     const known = new Set();
-    tpl.ex.forEach(e=>{ known.add(e.k); (e.alts||[]).forEach(a=>known.add(a)); });
+    /* every rung of a ladder too: after a level-up the old rung is not "an extra" */
+    tpl.ex.forEach(e=>{ known.add(e.k); (e.alts||[]).forEach(a=>known.add(a)); (lvlsOf(e)||[]).forEach(v=>known.add(v.k)); });
     const ghostSeen = new Set();
     /* force = the entry was a standalone addition (adhoc): it ghosts even when its
        key overlaps a template exercise or alternative - duplicates are deliberate */
@@ -333,6 +364,26 @@ function woIsDeload(){
   return S.active.dl != null ? !!S.active.dl : dlForTpl(S.active.tplId);
 }
 /* ghost = values shown as placeholder / "previous" column */
+/* a work set with nothing from last time (a new lift, or one set more than
+   last time) takes its cue from the work set above it - what is typed there,
+   or what that one suggests - so a straight 3 x 10 on a new lift is typed
+   once. Display unit. null = nothing to go on (warm-ups and drops ramp, a
+   max test plans its own attempts). */
+function carryFor(ex, si){
+  const s = ex.sets[si];
+  if(ex.max || !s || s.warm || s.drop) return null;
+  for(let i=si-1; i>=0; i--){
+    const p = ex.sets[i];
+    if(p.warm || p.drop) continue;
+    let w = parseNum(p.w), r = parseNum(p.r);
+    const g = ghostFor(ex, i);
+    if(isNaN(w) && g) w = kg2u(sugW(ex, false, ghostW(ex, g)));
+    if(isNaN(r) && g) r = g.reps;
+    if(isNaN(w) && isNaN(r)) return g ? null : carryFor(ex, i);
+    return { w, r };
+  }
+  return null;
+}
 function ghostFor(ex, si){
   const cur = ex.sets[si];
   const prev = ex.last ? ex.last.sets : null;
@@ -384,9 +435,15 @@ function cbW(ex, kg){ return scaleLoad(kg, cbFactor(ex)); } /* assisted (negativ
 /* the one place that decides what a ghost SUGGESTS: deload scaling wins
    (it is deliberate and temporary), otherwise comeback easing applies */
 function sugW(ex, isWarm, gkg){
-  const dl = woIsDeload();
-  if(dl) return isWarm ? gkg : dlW(gkg);
-  return cbW(ex, gkg);
+  const mul = isX2(ex) ? 2 : 1, base = ex.base || 0;
+  /* scale what is actually moved - both dumbbells, the sled included - or a
+     60 % deload of 100 kg on a 50 kg sled came out at 73 % */
+  const tot = gkg*mul + base;
+  const out = woIsDeload() ? (isWarm ? tot : dlW(tot, S.active && S.active.dlp)) : cbW(ex, tot);
+  if(out === tot) return gkg;              /* nothing scaled: the number stays exactly as logged */
+  const step = stepKg();
+  const add = Math.floor((out - base)/mul/step + 1e-9)*step; /* back to plates per hand, never above the target */
+  return Math.max(0, Math.min(gkg, add));
 }
 /* ===== quiet mastery fact for no-PR days: the strongest true statement history
    supports - "best e1RM on X in N weeks". Called BEFORE today's entry lands in
@@ -432,7 +489,7 @@ function masteryFact(exercises){
    - FLAT: 3 full rounds without a new best -> stop, deload or change the lift. */
 function waveTarget(wv){
   const p = [[0,5],[1,4],[2,3],[0,6]][wv.idx];
-  return { w: Math.round((wv.base + p[0]*wv.step)*100)/100, r: p[1] };
+  return { w: Math.round((wv.base + p[0]*wv.step)*1e6)/1e6, r: p[1] };
 }
 /* week-A start suggestion: ~85.5% of the best recent e1RM, rounded to the
    plate step - a five with a rep or two in reserve (5 @ 1-2 RIR sits around
@@ -449,12 +506,25 @@ function waveRecommend(k){
      user types), so the body weight / machine base of THAT session comes back
      off - taking it from any other session would shift the suggestion */
   const add = addedBaseAt(k, best.ts);
+  const mul = pairAt(k, best.ts) ? 2 : 1; /* the e1RM counts both hands; the base is typed per hand */
   const su = stepU();
-  const u = Math.round(kg2u(best.v*0.855 - add)/su)*su;
+  const u = Math.round(kg2u((best.v*0.855 - add)/mul)/su)*su;
   return u > 0 ? u2kg(u) : 0;
 }
 /* body weight / machine base recorded for a lift in the session at ts (or the
    newest one before it) - matched the same way e1rmSeries matches entries */
+/* was the lift logged as a dumbbell pair in the session at ts (or the newest before) */
+function pairAt(k, ts){
+  const info = exInfo(k);
+  const nm = (info?info.n:k).trim().toLowerCase();
+  for(const h of S.history){
+    if(h.arch || h.dl) continue;
+    if(ts && new Date(h.date).getTime() > ts) continue;
+    for(const e of h.exercises)
+      if(!e.max && (e.k===k || (e.name && e.name.trim().toLowerCase()===nm))) return !!e.x2;
+  }
+  return false;
+}
 function addedBaseAt(k, ts){
   const info = exInfo(k);
   const nm = (info?info.n:k).trim().toLowerCase();
@@ -539,7 +609,7 @@ function renderWaveSteps(){
 }
 function saveWave(k){
   const v = parseNum(($('#wave-base')||{}).value);
-  const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*100)/100) : 0;
+  const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*1e6)/1e6) : 0; /* 230 lb stays 230 lb */
   if(!kg){ toast(t('warmNeedW')); return; }
   const prev = S.waves[k];
   /* the WIN bar is the CURRENT-FORM best (recent window), not the lifetime
@@ -547,7 +617,7 @@ function saveWave(k){
      you are now. Editing an active wave keeps its history intact. */
   const series = recentSeries(k);
   S.waves[k] = {
-    base:kg, step:Math.round(V.waveStep*1000)/1000,
+    base:kg, step:Math.round(V.waveStep*1e6)/1e6, /* micro-kg: 5 lb must stay 5 lb, not 5.0001 */
     idx: prev ? prev.idx : 0,
     startBest: prev ? prev.startBest : (series.length ? Math.max(...series.map(p=>p.v)) : 0),
     started: prev ? prev.started : Date.now(),
@@ -640,7 +710,8 @@ function htmlWorkout(){
   let h = '<div style="height:8px"></div>';
   if(dl){
     const d = dlActive();
-    h += `<div class="dlbar">${t('dlWoBar',{p:Math.round(((d&&d.pct)||DL_FACTOR)*100)})}${(d&&d.vol<1)?' · '+t('dlWoBarVol'):''}</div>`;
+    const pct = S.active.dlp || (d&&d.pct) || DL_FACTOR, vol = S.active.dlv || (d&&d.vol) || 1;
+    h += `<div class="dlbar">${t('dlWoBar',{p:Math.round(pct*100)})}${vol<1?' · '+t('dlWoBarVol'):''}</div>`;
   }
   /* this-session completion order numbers */
   const doneOrder = {};
@@ -698,14 +769,15 @@ function htmlWorkout(){
       const label = s.warm ? 'W' : s.drop ? 'D' : s.fail ? 'F' : String(workNum);
       const chkCls = (s.done ? (s.cls==='loss' ? 'loss' : 'done') : '')
                    + (V.lastDone===xi+'-'+si ? ' pop' : '');
-      const restHere = S.active.rest && S.active.rest.key===xi+'-'+si;
+      const restHere = S.active.rest && S.active.rest.key===xi+'-'+si && s.done;
       /* D+ hidden by default (small target, easy to fat-finger) - the exercise menu
          turns it on per block; an existing drop row always keeps its remove button */
       const rowBtn = !dropCol ? ''
         : s.drop ? `<button class="dropbtn del" onclick="removeDrop(${xi},${si})">✕</button>`
         : ex.dropUi ? `<button class="dropbtn" onclick="addDrop(${xi},${si})">D+</button>`
         : '<div></div>';
-      const wph = g ? wu(sugW(ex, s.warm, ghostW(ex,g))) : (bw ? '+' : unitL());
+      const c = g ? null : carryFor(ex, si);
+      const wph = g ? wu(sugW(ex, s.warm, ghostW(ex,g))) : (c && !isNaN(c.w)) ? fmtW(c.w) : (bw ? '+' : unitL());
       const isCur = si === firstNotDone;                          /* the set to do now */
       const isLocked = firstNotDone!==-1 && !s.done && !isCur;    /* later sets: ✓ waits its turn */
       /* the rest bar is a SIBLING of the row, not a child - otherwise the done
@@ -717,9 +789,9 @@ function htmlWorkout(){
           <div class="prev">${prevTxt}</div>
           <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${wph}" value="${esc(s.w)}"
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'w',this.value)">
-          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${g?g.reps:(tm?'s':'×')}" value="${esc(s.r)}"
+          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${g ? g.reps : (c && !isNaN(c.r)) ? c.r : (tm?'s':'×')}" value="${esc(s.r)}"
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'r',this.value)">
-          <button class="checkbtn ${chkCls}${isCur?' cur':''}" onclick="toggleSet(${xi},${si})">${ACT_ICONS.check}</button>
+          <button class="checkbtn ${chkCls}${isCur?' cur':''}" onclick="${hapClick(`toggleSet(${xi},${si})`)}">${ACT_ICONS.check}${hapLabel(`toggleSet(${xi},${si})`)}</button>
           ${rowBtn}
         </div>
       </div>${restHere ? restBarHtml() : ''}`;
@@ -757,8 +829,8 @@ function htmlWorkout(){
       ${(!dl && !ex.ghost && cbFactor(ex)<1) ? `<div class="cbnote">${t('cbNote',{p:Math.round(cbFactor(ex)*100)})}</div>` : ''}
       ${(ex.pnote && !ex.notePerm) ? `<div class="pnote">${ACT_ICONS.pin} ${esc(ex.pnote)}</div>` : ''}
       ${ex.last && ex.last.note ? `<div class="lastnote">${ACT_ICONS.note} <span>${esc(ex.last.note)}</span></div>` : ''}
-      ${mx ? maxInfoHtml(ex) : `<div class="noterow">
-        <input class="exnote${ex.notePerm?' perm':''}" placeholder="${ex.notePerm?t('woNotePerm'):t('woNoteSess')}"
+      ${mx ? maxInfoHtml(ex) : !(ex.noteOpen || ex.note || ex.notePerm) ? '' : `<div class="noterow">
+        <input class="exnote${ex.notePerm?' perm':''}" id="note-${xi}" placeholder="${ex.notePerm?t('woNotePerm'):t('woNoteSess')}"
           value="${esc(ex.notePerm?(ex.pnote||''):ex.note)}"
           oninput="${ex.notePerm?`setPnote(${xi},this.value)`:`onNoteInput(${xi},this.value)`}">
         <button class="noteperm${ex.notePerm?' on':''}" onclick="toggleNoteMode(${xi})" aria-label="${t('woNotePermToggle')}">${ACT_ICONS.pin}</button>
@@ -767,6 +839,7 @@ function htmlWorkout(){
       <div class="setctl">
         <button onclick="addSet(${xi})">${mx?t('maxAdd'):t('woAddSet')}</button>
         <button onclick="removeSet(${xi})">${mx?t('maxRemove'):t('woRemoveSet')}</button>
+        ${mx?'':`<button class="notebtn${(ex.note || (ex.notePerm && ex.pnote))?' on':''}" onclick="openNote(${xi})" aria-label="${t('woNoteBtn')}">${ACT_ICONS.note}</button>`}
       </div>
     </div>${ssConn}`;
   }).join('');
@@ -796,7 +869,7 @@ function saveBase(xi){
   const ex = S.active.exercises[xi];
   if(!ex) return;
   const v = parseNum(($('#base-in')||{}).value);
-  const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*10)/10) : 0;
+  const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*1e6)/1e6) : 0; /* 45 lb stays 45 lb */
   if(kg) ex.base = kg; else delete ex.base;
   /* remembered per MACHINE (0 = switched off on purpose - history stops suggesting it) */
   if(!S.mbase) S.mbase = {};
@@ -883,9 +956,12 @@ function wtSets(xi,d){
     if(ex.targetSets>=12) return;
     ex.targetSets++; ex.sets.push(newSet());
   }else{
-    if(ex.targetSets<=1 || ex.sets.length<=1) return;
-    if(ex.sets[ex.sets.length-1].done){ toast(t('woRemoveDone')); return; }
-    ex.targetSets--; ex.sets.pop();
+    /* the last WORK set goes - a trailing drop row is not a set of the target */
+    let li = -1;
+    for(let i=ex.sets.length-1; i>=0; i--) if(!ex.sets[i].warm && !ex.sets[i].drop){ li = i; break; }
+    if(ex.targetSets<=1 || li<0 || ex.sets.filter(s=>!s.warm && !s.drop).length<=1) return;
+    if(ex.sets[li].done){ toast(t('woRemoveDone')); return; }
+    ex.targetSets--; ex.sets.splice(li, 1); /* a drop row planned after it now follows the set before */
   }
   updateExDone(ex); syncTargetToTpl(ex);
   save(); render(); renderTargetEdit();
@@ -1108,8 +1184,8 @@ function maxRowHtml(ex, xi, si, firstNotDone, gcls){
       <div class="prev">${info}</div>
       <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${p!=null?fmtW(p):(isBwEx(ex.k)?'+':unitL())}" value="${esc(s.w)}"
         ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'w',this.value)">
-      <button class="missbtn${miss?' on':''}" onclick="markAttempt(${xi},${si},false)" aria-label="${t('maxMiss')}">✕</button>
-      <button class="checkbtn${made?' done'+pop:''}${isCur?' cur':''}" onclick="markAttempt(${xi},${si},true)">${ACT_ICONS.check}</button>
+      <button class="missbtn${miss?' on':''}" onclick="${hapClick(`markAttempt(${xi},${si},false)`)}" aria-label="${t('maxMiss')}">✕${hapLabel(`markAttempt(${xi},${si},false)`)}</button>
+      <button class="checkbtn${made?' done'+pop:''}${isCur?' cur':''}" onclick="${hapClick(`markAttempt(${xi},${si},true)`)}">${ACT_ICONS.check}${hapLabel(`markAttempt(${xi},${si},true)`)}</button>
     </div>
   </div>${restHere ? restBarHtml() : ''}`;
 }
@@ -1167,6 +1243,16 @@ function dismissRest(){
   save(); render();
 }
 function onSetInput(xi,si,f,v){ S.active.exercises[xi].sets[si][f]=v; saveSoon(); }
+/* the note field waits behind the note button (one empty field per card was a
+   lot of scrolling between sets); opening it puts the keyboard straight up */
+function openNote(xi){
+  const ex = S.active && S.active.exercises[xi];
+  if(!ex) return;
+  ex.noteOpen = true;
+  render();
+  const el = document.getElementById('note-'+xi);
+  if(el) el.focus();
+}
 function onNoteInput(xi,v){ S.active.exercises[xi].note=v; saveSoon(); }
 /* toggle the note field between "this workout only" and a permanent note kept on the template */
 function toggleNoteMode(xi){ const ex=S.active.exercises[xi]; ex.notePerm=!ex.notePerm; save(); render(); }
@@ -1267,8 +1353,14 @@ function autoWarmup(xi){
   if(!ex || isTimeEx(ex.k) || isBwEx(ex.k)) return;
   const undoneWarm = ex.sets.some(s=>s.warm && !s.done);
   if(undoneWarm){
+    /* the clock runs after a DONE set - shift its index past the removed rows, never stop it */
+    const r = S.active.rest;
+    if(r && Number(r.key.split('-')[0])===xi){
+      const rs = Number(r.key.split('-')[1]);
+      const gone = ex.sets.slice(0, rs).filter(s=>s.warm && !s.done).length;
+      r.key = xi+'-'+(rs-gone);
+    }
     ex.sets = ex.sets.filter(s=>!(s.warm && !s.done));
-    if(S.active.rest && Number(S.active.rest.key.split('-')[0])===xi) S.active.rest = null;
     updateExDone(ex); save(); render(); return;
   }
   /* sets already logged? prepending warmups now would block the next working
@@ -1296,7 +1388,7 @@ function autoWarmup(xi){
   if(barbell){
     /* big plates only, see warmupLoads. Reps taper towards the working set:
        the bar gets 10, the last warmup 2, whatever sits between fills 6 / 4. */
-    const loads = warmupLoads(w, bar, plateSet(), S.unit==='lb' ? 45 : 20);
+    const loads = warmupLoads(w, bar, warmPlates(), S.unit==='lb' ? 45 : 20);
     const reps = [10].concat(WARM_REPS[Math.min(5, loads.length-1)] || []);
     loads.forEach((ww,i)=>ramp.push({ w:ww, r:reps[i] }));
   }else [[0.4,6],[0.6,4],[0.8,2]].forEach(([p,r])=>{
@@ -1346,6 +1438,25 @@ function removeDrop(xi,si){
 }
 /* an exercise is "done" when every set is checked; doneAt records the order in
    which exercises were completed (for the sequence numbers shown on the cards) */
+/* how far through the session: work sets done over work sets planned (warm-ups
+   and untouched suggestions left out) - a hairline under the top bar */
+function woProgress(){
+  if(!S.active) return 0;
+  let n = 0, d = 0;
+  for(const ex of S.active.exercises){
+    if(ex.ghost) continue;
+    /* a max test is over once an attempt is made or missed and nothing is next -
+       the attempts nobody needed are not work left to do */
+    const maxDone = ex.max && ex.sets.some(s=>!s.warm && s.done);
+    for(const s of ex.sets){ if(s.warm || (maxDone && !s.done)) continue; n++; if(s.done) d++; }
+  }
+  return n ? d/n : 0;
+}
+function woProgressBar(){
+  if(!S.active) return '';
+  const p = woProgress();
+  return `<i class="toprog${p>=1?' full':''}" style="width:${Math.round(p*1000)/10}%"></i>`;
+}
 function exFullyDone(ex){ return ex.sets.length>0 && ex.sets.every(s=>s.done); }
 /* session-only reorder: called when an exercise logs its FIRST set - if it was
    started out of template order, its whole superset group moves right below the
@@ -1353,7 +1464,10 @@ function exFullyDone(ex){ return ex.sets.length>0 && ex.sets.every(s=>s.done); }
    Returns the exercise's index after the move. The template itself never changes. */
 function autoMoveEx(xi){
   const exs = S.active.exercises;
-  if(exs[xi].sets.filter(s=>s.done).length !== 1) return xi;
+  /* once a slot has started it stays put - an extra set on an alternative, or a
+     set taken back and logged again, used to send it down the list */
+  if(exs[xi].started || exs[xi].sets.filter(s=>s.done).length !== 1) return xi;
+  exs[xi].started = true;
   const [ga,gb] = ssGroup(xi);
   let insertAfter = -1; /* end index of the last started group outside ours */
   for(let i=0;i<exs.length;i++){
@@ -1408,11 +1522,16 @@ function toggleSet(xi,si){
   if(isNaN(w) && g) w = kg2u(sugW(ex, s.warm, ghostW(ex,g)));
   if(isNaN(w) && att){ const p = maxPlan(ex)[attemptNo(ex, si)]; if(p!=null) w = p; }
   if(isNaN(r) && g) r = g.reps;
+  if((isNaN(w) || isNaN(r)) && !g && !att){  /* nothing from last time: the set above */
+    const c = carryFor(ex, si);
+    if(c){ if(isNaN(w) && !isNaN(c.w)) w = c.w; if(isNaN(r) && !isNaN(c.r)) r = c.r; }
+  }
   if(isNaN(w) && (tm || bw)) w = 0;          /* weight optional for time & bodyweight */
   if(isNaN(w) || isNaN(r) || Math.abs(w)>2000 || r<(att?0:1) || r>5000){ toast(t('woEmptyVals')); return; }
   if(!bw && w<0){ toast(t('woEmptyVals')); return; } /* only assisted bodyweight may be negative */
   const wkg = u2kg(w);
   s.w = fmtW(w); s.r = String(Math.round(r)); s.done = true;
+  haptic();
   /* no win/loss judgment on warmups, drops, a deload pass or a max attempt */
   s.cls = (s.warm || s.drop || dl || ex.max) ? 'none' : setVerdict(ex, si, wkg, r);
   if(att) s.at = Date.now();                 /* the attempt's own clock time, for the record */
@@ -1502,11 +1621,17 @@ function removeWorkoutEx(xi){
     if(rx===xi) S.active.rest = null;              /* rest belonged to the removed exercise */
     else if(rx>xi) r.key = (rx-1)+'-'+rs;          /* exercises after it shift down by one */
   }
+  /* the card that closed a superset goes: the one before it would otherwise
+     link to the next, unrelated card */
+  const prev = S.active.exercises[xi-1];
+  const unlinked = !!(prev && prev.ss && !ex.ss);
+  if(unlinked) prev.ss = false;
   S.active.exercises.splice(xi,1);
   save(); render();
   undoToast(t('woExRemoved',{n:ex.name}), ()=>{
     if(!S.active || S.active.startedAt !== sid) return; /* session ended or a new one started */
     S.active.exercises.splice(Math.min(xi, S.active.exercises.length), 0, ex);
+    if(unlinked && S.active.exercises[xi-1]===prev) prev.ss = true;
     /* only restore the rest clock this deletion actually cleared or shifted -
        never stomp a timer the user has started since */
     if(hadRest && (!S.active.rest || S.active.rest===r)) S.active.rest = hadRest;
@@ -1533,6 +1658,7 @@ function finishWorkout(asked){
       const o = { k:v.k, name:v.name, targetSets:ex.targetSets, targetReps:ex.targetReps, note:v.note||'', ss:!!ex.ss, sets:done };
       if(orderMap[ex.id]) o.order = orderMap[ex.id];
       if(isBwEx(v.k) && v.bw!=null) o.bw = v.bw;
+      if(ex.teId && !ex.adhoc) o.te = ex.teId; /* which template slot - a lift may sit in two */
       if(ex.x2 && (exInfo(v.k)||{}).e==='dumbbell') o.x2 = 1; /* weights are per hand */
       if(ex.adhoc) o.adhoc = 1; /* standalone addition - ghosts next time even if the key overlaps the template */
       if(ex.max) o.max = 1;     /* a max test: counts for records, never for training (isRecordEntry) */
@@ -1541,7 +1667,7 @@ function finishWorkout(asked){
     });
   });
   if(!exercises.length){
-    ask(t('woFinishEmpty'), t('woDiscard'), ()=>{ S.active=null; save(); go('home'); }, { danger:true });
+    ask(t('woFinishEmpty'), t('woDiscard'), ()=>{ discardActive(); save(); go('home'); }, { danger:true });
     return;
   }
   /* "unfinished sets?" looks only at each slot's CURRENT variant - sets sitting
@@ -1560,14 +1686,23 @@ function finishWorkout(asked){
     const prev = exStats(e.k, e.name);
     if(isTimeEx(e.k)){
       const bt = Math.max(...work.map(s=>s.reps));
-      if(prev.bestTime>0 && bt>prev.bestTime) prs.push({ name:e.name, txt:bt+' s' });
+      if(prev.bestTime>0 && bt>prev.bestTime) prs.push({ k:e.k, v:bt, name:e.name, txt:bt+' s' });
     }else{
-      /* compare in the same scale exStats uses: total load (x2 pairs doubled, body weight / machine base added) */
-      const addb = (isBwEx(e.k) ? (e.bw||0) : 0) + (e.mb||0);
-      const topW = Math.max(...work.map(s=>s.weight*(e.x2?2:1) + addb));
-      if(prev.best>0 && topW>prev.best) prs.push({ name:e.name, txt:wu(topW,true) });
+      const mul = e.x2 ? 2 : 1;
+      if(isBwEx(e.k)){
+        /* a bodyweight lift is judged on the load ADDED, like its records:
+           weighing more on the day is not a new best */
+        const topA = Math.max(...work.map(s=>s.weight*mul + (e.mb||0)));
+        if(prev.bestAddMax!=null && topA>prev.bestAddMax) prs.push({ k:e.k, v:topA, name:e.name, txt:addLoadTxt(topA) });
+      }else{
+        /* compare in the same scale exStats uses: total load (x2 pairs doubled, machine base added) */
+        const topW = Math.max(...work.map(s=>s.weight*mul + (e.mb||0)));
+        if(prev.best>0 && topW>prev.best) prs.push({ k:e.k, v:topW, name:e.name, txt:wu(topW,true) });
+      }
     }
   }
+  /* a lift logged in two slots can beat its record twice - list the better one once */
+  for(let i=prs.length-1; i>=0; i--){ const j = prs.findIndex(p=>p.k===prs[i].k); if(j!==i){ if(prs[i].v>prs[j].v) prs[j] = prs[i]; prs.splice(i,1); } }
   const fact = (!isDl && !prs.length) ? masteryFact(exercises) : null;
   const dur = Math.round((Date.now()-new Date(S.active.startedAt).getTime())/1000);
   const vol = woVolume(exercises);
@@ -1614,7 +1749,7 @@ function finishWorkout(asked){
           delete S.waves[e.k];
           ended.push({ k:e.k, verdict });
         }else{
-          wv.base = Math.round((wv.base + wv.step)*100)/100;
+          wv.base = Math.round((wv.base + wv.step)*1e6)/1e6;
           wrapped.push({ k:e.k, base:wv.base });
         }
       }
@@ -1642,6 +1777,7 @@ function finishWorkout(asked){
   }
   /* keep the finished session resurrectable - "Continue" on the newest history
      row undoes an accidental Finish with sets and elapsed time intact */
+  delete S.active.resumed; /* finished again: this entry replaces the one Continue took out */
   S.lastActive = { id:entry.id, act:S.active, waved:waveSnaps, lvls:lvlSnaps, ...(dlUndo?{dl:dlUndo}:{}) };
   S.active = null;
   save();
@@ -1665,7 +1801,9 @@ function showSummary(dur, vol, setsDone, prs, fact){
       <div class="stat"><div class="v">${setsDone}</div><div class="l">${t('sumSets')}</div></div>
     </div>
     ${prHtml}${factHtml}
-    <button class="btn primary" style="margin-top:14px" onclick="closeModal()">${t('sumOk')}</button>`);
+    <button class="btn primary" style="margin-top:14px" onclick="closeModal()">${t('sumOk')}</button>
+    ${S.lastActive ? `<button class="btn ghostbtn" style="margin-top:8px" onclick="closeModal();continueWorkout()">${t('homeContinue')}</button>` : ''}`);
+  haptic();
   if(prs.length) confetti();
 }
 /* lightweight one-shot confetti - CSS animated, no library, cleans itself up */
@@ -1689,9 +1827,15 @@ function confetti(){
   document.body.appendChild(box);
   setTimeout(()=>box.remove(), 3400);
 }
+/* throw the running session away - a resumed one first hands its saved workout back */
+function discardActive(){
+  restoreResumed();
+  S.active = null;
+}
 function cancelWorkout(){
-  ask(t('woCancelConfirm'), t('woCancel'), ()=>{
-    S.active = null;
+  const res = !!(S.active && S.active.resumed);
+  ask(t(res ? 'woCancelResumed' : 'woCancelConfirm'), t(res ? 'woCancelResumedOk' : 'woCancel'), ()=>{
+    discardActive();
     save();
     go('home');
   }, { danger:true });
@@ -1712,7 +1856,7 @@ function stepperInit(){
     if(V.screen==='workout' && e.target.id && /^[wr]-/.test(e.target.id)){
       stepEl = e.target;
       const reps = e.target.id.startsWith('r-');
-      const step = reps ? 1 : stepU();
+      const step = reps ? repStep(e.target.id) : stepU();
       bar.querySelectorAll('button').forEach(b=>{
         b.textContent = (parseFloat(b.dataset.d)<0?'−':'+') + step;
       });
@@ -1753,6 +1897,12 @@ function startStepLoop(){
   };
   stepRAF = requestAnimationFrame(loop);
 }
+/* the reps field steps by one rep - or by five seconds on a timed hold */
+function repStep(id){
+  const m = /^r-(\d+)-/.exec(id||'');
+  const ex = m && S.active ? S.active.exercises[+m[1]] : null;
+  return ex && isTimeEx(ex.k) ? 5 : 1;
+}
 function stepWeight(d){
   if(!stepEl || !S.active) return;
   const m = stepEl.id.match(/^([wr])-(\d+)-(\d+)$/);
@@ -1764,9 +1914,11 @@ function stepWeight(d){
     let cur = parseNum(stepEl.value);
     if(isNaN(cur)){
       const g = ghostFor(ex, si);
-      cur = g ? g.reps : 0;
+      const c = g ? null : carryFor(ex, si);
+      cur = g ? g.reps : (c && !isNaN(c.r)) ? c.r : 0;
     }
-    cur = Math.max(1, Math.round(cur + (d<0?-1:1)));
+    const st = repStep(stepEl.id);
+    cur = Math.max(1, Math.round(cur + (d<0?-st:st)));
     stepEl.value = String(cur);
     ex.sets[si].r = String(cur);
     saveSoon();
@@ -1776,7 +1928,9 @@ function stepWeight(d){
   if(isNaN(cur)){
     /* start from the value the placeholder is showing (deload/comeback-scaled, base-adjusted) */
     const g = ghostFor(ex, si);
-    cur = g ? kg2u(sugW(ex, ex.sets[si].warm, ghostW(ex,g))) : 0;
+    const plan = (ex.max && !ex.sets[si].warm) ? maxPlan(ex)[attemptNo(ex, si)] : null;
+    const c = (g || plan!=null) ? null : carryFor(ex, si);
+    cur = g ? kg2u(sugW(ex, ex.sets[si].warm, ghostW(ex,g))) : plan!=null ? plan : (c && !isNaN(c.w)) ? c.w : 0;
   }
   cur = Math.round((cur + d) * 100) / 100;
   if(!isBwEx(ex.k) && cur < 0) cur = 0; /* assisted bodyweight may go negative */

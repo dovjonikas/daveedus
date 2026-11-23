@@ -56,6 +56,25 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible'){ syncWakeLock(); tick(); if(S.ghDirty) scheduleCloudSync(); }
 });
 
+/* a second tab or window of the app saved: this tab's copy is now the older
+   one, and its next save would write it over the newer. Take the newer state
+   instead (the stamp decides, like the IndexedDB check at boot). */
+window.addEventListener('storage', e=>{
+  if(e.key!==LS_KEY || !e.newValue) return;
+  /* typing in THIS tab that is not written yet is the newest work there is:
+     write it now and the other tab takes it, instead of losing it here */
+  if(lsTimer){ save(); return; }
+  let s = null;
+  try{ s = hydrate(JSON.parse(e.newValue)); }catch(err){}
+  if(!s || (s.ts||0) <= (S.ts||0)) return;
+  clearTimeout(idbTimer); idbTimer = null; /* this tab's pending mirror write is stale now */
+  S = s;
+  ghSeq++; /* an upload in flight carries the old state: it must not mark this one synced */
+  closeModal(); applyTheme();
+  if(V.screen==='workout' && !S.active) V.screen = 'home';
+  render();
+});
+
 /* ======================= boot ======================= */
 document.addEventListener('DOMContentLoaded', async ()=>{
   applyTheme();
@@ -204,6 +223,7 @@ function renderOb(){
      itself is the live preview before Next is ever pressed */
   if(i===0){
     openModal(`<h3>Daveedus<button class="x" onclick="obClose()">✕</button></h3>
+      <button class="obrestore" onclick="obRestore()">${ACT_ICONS.dl}<span>${t('obRestoreBtn')}</span><span class="obr-go">›</span></button>
       <div class="card">
         <div class="setline">
           <span class="lb">${t('setUnit')}</span>
@@ -236,6 +256,24 @@ function renderOb(){
     <div class="obbody">${t(bb)}</div>
     ${dotRow}
     <button class="btn primary" onclick="${lastStep?'obClose()':'V.ob++; renderOb()'}">${lastStep?t('obDone'):t('obNext')}</button>`);
+}
+
+/* moving from another phone: the data comes back from a backup code or from
+   the GitHub repository it syncs to - offered on the very first card, so a
+   returning lifter never has to sit through the tour or hunt in Settings */
+function obRestore(){
+  openModal(`<h3>${t('obRestoreT')}<button class="x" onclick="obClose()">✕</button></h3>
+    <div class="obbody">${t('obRestoreB')}</div>
+    <button class="btn primary" onclick="openImportModal('bak')">${ACT_ICONS.dl} ${t('obRestoreCode')}</button>
+    <button class="btn" onclick="obCloud()">${ACT_ICONS.restore} ${t('obRestoreCloud')}</button>
+    <button class="btn ghostbtn" onclick="V.ob=0; renderOb()">${t('askBack')}</button>`);
+}
+function obCloud(){
+  closeModal(); go('settings');
+  setTimeout(()=>{
+    const r = $('#gh-repo') || $('#gh-status');
+    if(r){ r.scrollIntoView({ block:'center' }); if(r.focus) r.focus(); }
+  }, 80);
 }
 
 /* screens with async bits need a follow-up after each full render */

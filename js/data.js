@@ -15,7 +15,9 @@ function encodeShare(obj){
 }
 function decodeShare(code){
   try{
-    let b64 = code.trim().replace(/^DVD1\./,'').replace(/-/g,'+').replace(/_/g,'/');
+    /* a code pasted from a message often carries a line break or spaces: they go
+       first, or the padding below is counted wrong and Safari's strict atob refuses */
+    let b64 = String(code).replace(/\s+/g,'').replace(/^DVD1\./,'').replace(/-/g,'+').replace(/_/g,'/');
     while(b64.length % 4) b64 += '=';
     return JSON.parse(decodeURIComponent(escape(atob(b64))));
   }catch(e){ return null; }
@@ -34,8 +36,9 @@ function shareTpl(id){
 /* full-data payload for backup codes AND cloud sync - the GitHub token itself is
    deliberately NOT here: backup codes get pasted around, the token must never travel */
 function bakPayload(){
-  return { t:'bak', s:{ unit:S.unit, theme:S.theme, skin:S.skin, keepAwake:S.keepAwake, plates:S.plates,
-    restTarget:S.restTarget, restSound:S.restSound,
+  return { t:'bak', s:{ mig13:true, /* a restore must never regroup loose workouts into a new program */
+    unit:S.unit, theme:S.theme, skin:S.skin, keepAwake:S.keepAwake, plates:S.plates,
+    restTarget:S.restTarget, restSound:S.restSound, haptics:S.haptics,
     folders:S.folders, customEx:S.customEx, templates:S.templates, history:S.history, weights:S.weights,
     trackedLifts:S.trackedLifts, deloads:S.deloads, mainFolder:S.mainFolder, mbase:S.mbase,
     goals:S.goals, dlEvery:S.dlEvery, waves:S.waves,
@@ -179,7 +182,35 @@ function importTplPayload(d, folderId){
    fromCloud: the data IS the cloud copy, so the device is in sync afterwards -
    nothing pending, nothing pushed back (that push made an empty commit). A
    backup CODE is different: the cloud still holds the old data, so it syncs. */
-function applyBak(d, fromCloud){
+/* history entries and body-weight entries of the current state that `next` does
+   not hold (by id) are added to it, newest first; returns how many were kept.
+   since: the last time this device and the cloud agreed (S.ghLast). An entry
+   from before then that the cloud no longer holds was DELETED on another
+   device - it was in the cloud at that moment - so only newer ones stay.
+   0 keeps every one: a backup code, or a device that never synced. */
+function localOnly(list, ids, since){
+  return list.filter(x=>x && x.id && !ids.has(x.id) && !(since && Date.parse(x.date) < since));
+}
+function keepLocalOnly(next, since){
+  const extra = localOnly(S.history, new Set(next.history.map(h=>h.id)), since);
+  if(extra.length) next.history = next.history.concat(extra).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  const wx = localOnly(S.weights, new Set(next.weights.map(w=>w.id)), since);
+  if(wx.length) next.weights = next.weights.concat(wx).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  return extra.length + wx.length; /* anything kept means the cloud now lacks it */
+}
+/* how many workouts this device holds that a backup does not (and keeps) */
+function localOnlyCount(s, since){
+  const ids = new Set(((s && s.history)||[]).map(h=>h && h.id));
+  return localOnly(S.history, ids, since).filter(h=>!h.arch).length;
+}
+/* the facts both sides of a restore question carry: what the backup holds,
+   what this device holds, and what only this device has (it stays) */
+function restoreFacts(s, holdsTxt, since){
+  const p = bakFacts(S), keep = localOnlyCount(s, since);
+  return holdsTxt + ' ' + (p.n ? t('restorePhone', { n:p.n, d:fmtDateY(p.last) }) : t('restorePhoneNone'))
+    + (keep ? ' ' + t('restoreKeeps', { n:keep }) : '');
+}
+function applyBak(d, fromCloud, cloudSha, since){
   /* everything below is validation-tolerant: hydrate() repairs/validates every
      field (arrays filtered, objects checked), so a malformed backup can neither
      throw here nor brick the app; only the pre-folder migration is done first */
@@ -188,15 +219,21 @@ function applyBak(d, fromCloud){
     d.s.folders = [{ id:fid, name:'Upper / Lower', open:true }];
     d.s.templates.forEach(tp=>{ if(tp && !tp.folderId) tp.folderId=fid; });
   }
-  const gh = { ghRepo:S.ghRepo, ghToken:S.ghToken, ghLast:S.ghLast, ghDirty:S.ghDirty };
-  if(fromCloud){ gh.ghDirty = 0; gh.ghLast = Date.now(); }
+  const gh = { ghRepo:S.ghRepo, ghToken:S.ghToken, ghLast:S.ghLast, ghDirty:S.ghDirty, ghSha:S.ghSha||'', ghPend:S.ghPend||'' };
+  if(fromCloud){ gh.ghDirty = 0; gh.ghLast = Date.now(); if(cloudSha) gh.ghSha = cloudSha; }
   const next = hydrate(Object.assign({}, d.s, { active:null, onboarded:1 }, gh));
   if(!next){ toast(t('codeBad')); return; }
+  /* workouts and body-weight entries that only this device has are kept: a new
+     phone that logged a session before restoring, or a phone whose cloud copy
+     was changed elsewhere, must not lose them (the question said so) */
+  const kept = keepLocalOnly(next, fromCloud ? (since||0) : 0);
   /* the state being replaced is parked, not destroyed - a wrong restore is undoable by hand */
   try{ localStorage.setItem(LS_KEY+'.bad', JSON.stringify(S)); }catch(e){}
   S = next;
   save();
-  if(!fromCloud) scheduleCloudSync();
+  /* a push may be in flight with the old data: this state must follow it up.
+     So must a cloud restore that kept local workouts - the cloud lacks them. */
+  if(!fromCloud || kept || ghBusy) scheduleCloudSync();
   else updateGhStatus();
   applyTheme(); closeModal();
   go('home');
@@ -222,14 +259,17 @@ function doImportInner(){
     go('program');
     toast(t('tplImported',{n:tpl.name}));
   }else if(d.t==='folder' && Array.isArray(d.tpls)){
-    const f = { id:uid(), name:String(d.name||t('folderDefault')).slice(0,60), open:true, ...(d.free?{free:true}:{}) };
+    pinMain();
+    const f = { id:uid(), name:String(d.name||t('folderDefault')).slice(0,60), open:true, pinned:true, ...(d.free?{free:true}:{}) };
     S.folders.push(f);
     d.tpls.forEach(x=>importTplPayload(x, f.id));
     save(); closeModal();
     go('program');
     toast(t('folderImported',{n:f.name}));
   }else if(d.t==='bak' && d.s && typeof d.s==='object'){
-    ask(t(S.active ? 'bakConfirmActive' : 'bakConfirm'), t('bakRestoreOk'), ()=>applyBak(d), { danger:true });
+    const f = bakFacts(d.s);
+    const holds = f.n ? t('codeHolds', { n:f.n, d:fmtDateY(f.last) }) : t('codeHoldsNone');
+    ask(restoreFacts(d.s, holds) + ' ' + t(S.active ? 'bakConfirmActive' : 'bakConfirm'), t('bakRestoreOk'), ()=>applyBak(d), { danger:true });
   }else{
     toast(t('codeBad'));
   }
@@ -246,7 +286,10 @@ const GH_FILE = 'backup.json';
    synced by that upload - see the dirty check at the end of cloudSync. */
 let ghTimer = null, ghBusy = false, ghSeq = 0;
 function ghOn(){ return !!(S.ghToken && S.ghRepo); }
-function ghHdr(){ return { 'Authorization':'Bearer '+S.ghToken, 'Accept':'application/vnd.github+json' }; }
+function ghHdr(accept){ return { 'Authorization':'Bearer '+S.ghToken, 'Accept':accept || 'application/vnd.github+json' }; }
+/* the "object" media type answers with the sha for files up to 100 MB; the
+   default one refuses anything over 1 MB, which a long log reaches in time */
+const GH_OBJ = 'application/vnd.github.object+json';
 /* mark: this state must reach the cloud (bumps the checkpoint counter) */
 function ghMark(){
   ghSeq++;
@@ -272,24 +315,35 @@ async function gitBlobSha(text){
   }catch(e){ return null; }
 }
 /* upload one file; false = the cloud already held exactly this, no commit made */
-async function ghPut(path, content){
+async function ghPut(path, content, force){
   const api = 'https://api.github.com/repos/'+S.ghRepo+'/contents/'+path;
   let sha = null;
   /* GitHub sends authenticated API responses as private/max-age=60: a cached
      reply here hands back a stale sha, and the PUT that follows is rejected as
      a conflict. Two syncs inside a minute (finish a workout, log body weight)
      is completely normal, so this read must always hit the network. */
-  const g = await fetch(api, { headers:ghHdr(), cache:'no-store' });
+  const g = await fetch(api, { headers:ghHdr(GH_OBJ), cache:'no-store' });
   if(g.status===200) sha = (await g.json()).sha;
+  else if(g.status===401 || g.status===403) throw new Error('auth'); /* expired, revoked or read-only token */
   else if(g.status!==404) throw new Error('HTTP '+g.status);
+  const mine = await gitBlobSha(content);
+  /* the cloud copy moved since this device last saw it: another device pushed.
+     Overwriting it would silently drop that device's workouts - ask instead. */
+  if(path===GH_FILE && !force && S.ghSha && sha && sha!==S.ghSha && sha!==mine && sha!==S.ghPend) throw new Error('conflict');
   /* a sync with nothing new used to make an empty commit - after a restore,
      a retry, a Sync now tap. The repo should only move when the data does. */
-  if(sha && sha === await gitBlobSha(content)) return false;
+  if(sha && sha === mine){ if(path===GH_FILE) S.ghSha = sha; return false; }
   const body = { message:'daveedus sync '+new Date().toISOString(),
     content: btoa(unescape(encodeURIComponent(content))) };
   if(sha) body.sha = sha;
+  /* remember what is being sent BEFORE sending it: if the commit lands but the
+     reply is lost (a gym basement) or the app is closed mid-way, the next sync
+     must still recognise that copy as this device's own, not another's */
+  if(path===GH_FILE && mine){ S.ghPend = mine; save(); }
   const p = await fetch(api, { method:'PUT', headers:ghHdr(), body:JSON.stringify(body) });
+  if(p.status===401 || p.status===403) throw new Error('auth');
   if(!p.ok) throw new Error('HTTP '+p.status);
+  if(path===GH_FILE && mine) S.ghSha = mine; /* what the cloud holds now, as this device last saw it */
   return true;
 }
 /* force = the lifter chose to replace the cloud backup with this device's data */
@@ -319,8 +373,9 @@ async function cloudSync(force){
     const payload = bakPayload();
     /* two files, same data: JSON for machines, a ready-to-paste DVD1 code for
        disaster recovery - open the repo on any device, copy, Load backup code */
-    await ghPut(GH_FILE, JSON.stringify(payload, null, 1));
-    await ghPut('backup-code.txt', encodeShare(payload));
+    /* compact JSON: half the size of the indented file, far from GitHub's limits */
+    await ghPut(GH_FILE, JSON.stringify(payload), force===true);
+    await ghPut('backup-code.txt', encodeShare(payload), true);
     ok = true;
     /* Clearing the flag unconditionally used to lose a workout: anything logged
        during these two round trips is not in `payload`, yet the flag said clean
@@ -329,7 +384,17 @@ async function cloudSync(force){
     if(seq === ghSeq) S.ghDirty = 0;
     S.ghLast = Date.now(); save();
     V.gh = 'ok';
-  }catch(e){ V.gh = 'err'; }
+  }catch(e){
+    const m = e && e.message;
+    V.gh = m==='auth' ? 'auth' : 'err';
+    /* say it once per session: an expired token otherwise reads "pending" forever */
+    if(m==='auth' && !V.ghAuthTold){ V.ghAuthTold = true; toast(t('ghAuthToast')); }
+    if(m==='conflict' && !V.ghConflictAsked){
+      V.ghConflictAsked = true;
+      ask(t('ghChanged'), t('ghRestoreOk'), ()=>ghRestore(),
+        { alt:{ label:t('ghConflictUpload'), fn:()=>cloudSync(true) } });
+    }
+  }
   ghBusy = false;
   /* chase our own tail ONLY after a successful push - a failed one waits for the
      next checkpoint instead of hammering a dead network every few seconds */
@@ -386,6 +451,7 @@ async function ghFinishConnect(rep, tk, foreignOk){
     }
   }
   S.ghRepo = rep; S.ghToken = tk; S.ghDirty = has ? 0 : 1;
+  V.gh = ''; V.ghAuthTold = false; /* a new token: whatever the old one said no longer applies */
   save(); render();
   toast(t('ghOkToast'));
   if(has) await ghRestore();  /* downloads, then shows what it holds before replacing anything */
@@ -411,7 +477,7 @@ async function ghForeignFiles(repo, token){
 async function ghHasBackup(repo, token){
   try{
     const r = await fetch('https://api.github.com/repos/'+repo+'/contents/'+GH_FILE,
-      { headers:{ 'Authorization':'Bearer '+token, 'Accept':'application/vnd.github+json' }, cache:'no-store' });
+      { headers:{ 'Authorization':'Bearer '+token, 'Accept':GH_OBJ }, cache:'no-store' });
     return r.status === 200 ? true : r.status === 404 ? false : null;
   }catch(e){ return null; }
 }
@@ -424,6 +490,9 @@ async function ghHasBackup(repo, token){
 async function ghRestore(assumeYes){
   if(!ghOn() || V.ghRestoring) return;
   V.ghRestoring = true;
+  /* the last agreement as of this download - a push that lands while the
+     question is open must not move it (see keepLocalOnly) */
+  const since = S.ghLast || 0;
   toast(t('ghRestoring')); /* a download takes a moment - never let a tap look like nothing */
   try{
     if(!navigator.onLine) throw new Error('offline');
@@ -431,14 +500,19 @@ async function ghRestore(assumeYes){
       { headers:{ 'Authorization':'Bearer '+S.ghToken, 'Accept':'application/vnd.github.raw+json' },
         cache:'no-store' }); /* never restore a minute-old cached copy */
     if(!r.ok) throw new Error(r.status===404 ? 'none' : (r.status===401 || r.status===403) ? 'auth' : 'HTTP '+r.status);
-    let d = null;
-    try{ d = await r.json(); }catch(e){}
+    if(V.gh==='auth') V.gh = ''; /* the token works again */
+    let d = null, sha = null;
+    try{
+      const txt = typeof r.text==='function' ? await r.text() : JSON.stringify(await r.json());
+      d = JSON.parse(txt);
+      sha = await gitBlobSha(txt); /* the copy this device now matches - the next push checks against it */
+    }catch(e){}
     if(!d || d.t!=='bak' || !d.s || typeof d.s!=='object') throw new Error('bad');
     V.ghRestoring = false;
-    if(assumeYes === true){ applyBak(d, true); return; }
+    if(assumeYes === true){ applyBak(d, true, sha, since); return; }
     const f = bakFacts(d.s);
-    const holds = f.n ? t('ghHolds', { r:S.ghRepo, n:f.n, d:fmtDate(f.last) }) : t('ghHoldsNone', { r:S.ghRepo });
-    ask(holds + ' ' + t(S.active ? 'bakConfirmActive' : 'ghReplaceHere'), t('ghRestoreOk'), ()=>applyBak(d, true), { danger:true });
+    const holds = f.n ? t('ghHolds', { r:S.ghRepo, n:f.n, d:fmtDateY(f.last) }) : t('ghHoldsNone', { r:S.ghRepo });
+    ask(restoreFacts(d.s, holds, since) + ' ' + t(S.active ? 'bakConfirmActive' : 'ghReplaceHere'), t('ghRestoreOk'), ()=>applyBak(d, true, sha, since), { danger:true });
   }catch(e){
     V.ghRestoring = false;
     const m = e && e.message;
@@ -449,8 +523,8 @@ async function ghRestore(assumeYes){
 }
 function ghDisconnect(){
   ask(t('ghOffConfirm'), t('ghOff'), ()=>{
-    S.ghToken = ''; S.ghRepo = ''; S.ghDirty = 0; S.ghLast = 0;
-    V.ghConflictAsked = false;
+    S.ghToken = ''; S.ghRepo = ''; S.ghDirty = 0; S.ghLast = 0; S.ghSha = ''; S.ghPend = '';
+    V.ghConflictAsked = false; V.gh = ''; V.ghAuthTold = false;
     save(); render();
   }, { danger:true });
 }
@@ -460,6 +534,7 @@ function syncPillHtml(){
   if(!ghOn()) return '';
   let cls = 'ok', txt;
   if(V.gh==='sync'){ cls = 'busy'; txt = t('ghSyncing'); }
+  else if(V.gh==='auth'){ cls = 'dirty'; txt = t('syncAuth'); }
   else if(S.ghDirty || V.gh==='err'){ cls = 'dirty'; txt = t('syncPending'); }
   else if(S.ghLast){
     const d = new Date(S.ghLast);
@@ -489,6 +564,7 @@ function updateGhStatus(){
   const el = $('#gh-status');
   if(!el) return;
   if(V.gh==='sync'){ el.textContent = t('ghSyncing'); el.style.color = 'var(--dim)'; return; }
+  if(V.gh==='auth'){ el.textContent = t('ghErrAuth'); el.style.color = 'var(--red)'; return; }
   if(V.gh==='err' || S.ghDirty){ el.textContent = t('ghErr'); el.style.color = 'var(--orange)'; return; }
   if(S.ghLast){
     const d = new Date(S.ghLast);

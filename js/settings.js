@@ -31,11 +31,15 @@ function htmlSettings(){
   <div class="card">
     <div class="setline">
       <span class="lb">${t('setAwake')}</span>
-      <div class="switch ${S.keepAwake?'on':''}" onclick="S.keepAwake=!S.keepAwake; save(); render()"></div>
+      ${switchHtml(S.keepAwake, t('setAwake'), "S.keepAwake=!S.keepAwake; save(); render()")}
     </div>
     <div class="setline">
       <span class="lb">${t('setRestSnd')}</span>
-      <div class="switch ${S.restSound?'on':''}" onclick="toggleRestSound()"></div>
+      ${switchHtml(S.restSound, t('setRestSnd'), 'toggleRestSound()')}
+    </div>
+    <div class="setline">
+      <span class="lb">${t('setHaptics')}</span>
+      ${switchHtml(S.haptics, t('setHaptics'), 'S.haptics=!S.haptics; save(); render(); haptic()')}
     </div>
     <div style="font-size:12px;color:var(--ghost);line-height:1.5;margin-top:2px">${t('setRestHint')}</div>
   </div>
@@ -73,6 +77,10 @@ function htmlSettings(){
   <h2 class="sec" style="color:var(--red)">${t('setDanger')}</h2>
   <button class="btn danger" onclick="wipeAll()">${t('setWipe')}</button>
   <div style="text-align:center;color:var(--ghost);font-size:12px;margin-top:24px">Daveedus v${APP_VER}</div>`;
+}
+/* an on/off switch that is a real control: a button VoiceOver reads as a switch */
+function switchHtml(on, label, act){
+  return `<button type="button" class="switch ${on?'on':''}" role="switch" aria-checked="${on?'true':'false'}" aria-label="${esc(label)}" onclick="${act}"></button>`;
 }
 function setTheme(m){ S.theme=m; save(); applyTheme(); render(); }
 /* a look, not data: it rides along with the next real sync instead of making a commit of its own */
@@ -112,7 +120,7 @@ function setUnit(u){
     } };
   rescale(S.active);
   rescale(S.lastActive && S.lastActive.act); /* the resumable snapshot holds the same strings */
-  S.unit=u; save(); render();
+  S.unit=u; save(); render(); scheduleCloudSync();
 }
 function updatePersistStatus(){
   const el = $('#persist-status');

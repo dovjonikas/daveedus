@@ -39,20 +39,22 @@ Logging is made for the gym. Your numbers from last time are already filled in, 
 
 ## Install
 
-- **iPhone:** open [the app](https://dovjonikas.github.io/daveedus/) in Safari → Share → Add to Home Screen
+- **iPhone:** open [the app](https://dovjonikas.github.io/daveedus/) in Safari → ••• → Share → Add to Home Screen, and leave "Open as Web App" on
 - **Android:** open it in Chrome → ⋮ → Install app
 
-After that it runs full screen, works offline and updates itself.
+After that it runs full screen, works offline and updates itself. On a new phone, tap "New phone? Bring your data back" on the first screen.
 
 ## Features
 
 ### Logging
 
-- Last session's weights and reps are prefilled. Tap to confirm a set and the rest timer starts.
+- Last session's weights and reps are prefilled. Tap to confirm a set and the rest timer starts. On a new lift you type the first set and the next ones offer the same.
 - A set turns green or red by comparing the whole session so far with last time, not one set against another.
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, machine starting weight, bodyweight exercises, dumbbell pairs, kg or lb.
-- Alternative exercises for each slot, each with its own history.
+- Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
+- A light haptic tick when you confirm a set (can be turned off in Settings). Notes stay folded behind a button until you need one.
+- Finished too early? The summary has a button to keep going.
 - Max tests with suggested attempts. A made single counts as a record and doesn't affect training trends.
 
 ### Progress
@@ -63,6 +65,7 @@ After that it runs full screen, works offline and updates itself.
 - Deload suggestions based on performance and weeks of training, or a fixed reminder every 6, 7 or 8 weeks.
 - Lower suggested weights after a break, building back up over a few sessions.
 - Progress per workout and weekly sets per muscle.
+- Rep records count the heaviest weight for that many reps or more, so the table never contradicts itself. Bodyweight lifts are judged by the weight you add, not by what the scale said that day.
 - When you start a new program, trends and stall checks start fresh for it.
 
 ### Programs
@@ -79,7 +82,7 @@ After that it runs full screen, works offline and updates itself.
 Everything is saved on the device twice (localStorage and IndexedDB), so if one copy breaks the other restores it.
 
 - **Backup code:** copy it now and then and keep it somewhere safe.
-- **Cloud sync (optional):** saves to your own private GitHub repository after each workout. On a new phone, connect and tap Restore from cloud. Without it, nothing leaves the device.
+- **Cloud sync (optional):** saves to your own private GitHub repository after each workout. If another phone changed the copy in the meantime, it asks before overwriting. On a new phone, connect and tap Restore from cloud. Without it, nothing leaves the device.
 - **CSV export** of every set, for Excel or anything else.
 
 ## Research

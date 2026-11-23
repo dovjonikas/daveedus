@@ -123,7 +123,8 @@ function defaultState(){
   const fid = uid(), fid2 = uid();
   return { unit:'kg', theme:'auto', skin:'locked', keepAwake:true, lastBackup:0, bakSnooze:0, mig13:true,
            restTarget:120, restSound:true, /* restTarget = last picked value in the editor */
-           ghRepo:'', ghToken:'', ghLast:0, ghDirty:0, /* cloud sync - device-local, never in share codes */
+           haptics:true, /* a tick under the finger when a set is checked */
+           ghRepo:'', ghToken:'', ghLast:0, ghDirty:0, ghSha:'', ghPend:'', /* cloud sync - device-local, never in share codes */
            lastActive:null, /* resume snapshot of the most recently finished workout */
            folders:[{ id:fid, name:'Upper / Lower', open:true, pinned:true },
                     /* free = pick-by-place split: no NEXT rotation, no deload, no star */
@@ -146,11 +147,25 @@ function defaultState(){
 function hydrate(s){
   if(!s || typeof s!=='object' || Array.isArray(s)) return null;
   try{ delete s.__proto__; }catch(e){} /* harden against crafted import codes */
+  /* ids and exercise keys end up inside onclick="..." attributes: a crafted
+     backup code must not smuggle script in through them. Every id the app
+     makes is letters, digits and dashes - anything else is replaced. */
+  const okId = v => typeof v==='string' && /^[\w-]+$/.test(v);
+  const okKey = k => typeof k==='string' && /^[\w-]*$/.test(k);
+  const fixId = o => { if(!okId(o.id)) o.id = uid(); };
+  const fixSlot = e => {
+    fixId(e);
+    if(Array.isArray(e.alts)) e.alts = e.alts.filter(k=>okKey(k) && k);
+    if(e.baseK!=null && !okKey(e.baseK)) e.baseK = e.k;
+    if(Array.isArray(e.lvls)) e.lvls = e.lvls.filter(v=>v && okKey(v.k) && v.k);
+  };
   if(!Array.isArray(s.templates)) s.templates = [];
   s.templates = s.templates.filter(tp=>tp && typeof tp==='object' && Array.isArray(tp.ex));
   s.templates.forEach(tp=>{
     if(typeof tp.name!=='string') tp.name = '';
-    tp.ex = tp.ex.filter(e=>e && typeof e==='object' && typeof e.k==='string');
+    fixId(tp);
+    tp.ex = tp.ex.filter(e=>e && typeof e==='object' && okKey(e.k) && e.k);
+    tp.ex.forEach(fixSlot);
   });
   if(!Array.isArray(s.history)) s.history = [];
   /* every field the render code reads without a guard is checked here: a
@@ -161,14 +176,24 @@ function hydrate(s){
     && w.exercises.every(e=>e && Array.isArray(e.sets)));
   s.history.forEach(w=>{
     if(typeof w.name!=='string') w.name = '';
+    fixId(w);
+    if(w.tplId!=null && !okId(w.tplId)) w.tplId = null;
     /* an exercise with no key is still a logged set - it just has no name to show */
-    w.exercises.forEach(e=>{ if(typeof e.k!=='string') e.k = ''; if(typeof e.name!=='string') e.name = ''; });
+    w.exercises.forEach(e=>{ if(!okKey(e.k)) e.k = ''; if(typeof e.name!=='string') e.name = ''; });
   });
   if(!Array.isArray(s.customEx)) s.customEx = [];
-  s.customEx = s.customEx.filter(x=>x && typeof x.id==='string' && typeof x.n==='string');
+  /* a custom exercise's id lands in onclick attributes, its group and kit in
+     label lookups: only safe ids, only known groups and kit, else "Other" */
+  const kit = new Set(EX_DB.map(x=>x.e).concat('other'));
+  s.customEx = s.customEx.filter(x=>x && typeof x.id==='string' && /^[\w-]+$/.test(x.id) && typeof x.n==='string');
+  s.customEx.forEach(x=>{
+    if(!EX_GROUPS.includes(x.g)) x.g = 'other';
+    if(!kit.has(x.e)) x.e = 'other';
+    if(x.m!=='t') delete x.m;
+  });
   /* migration: older data had no program folders */
   if(!Array.isArray(s.folders)) s.folders = [];
-  s.folders = s.folders.filter(f=>f && typeof f==='object' && typeof f.id==='string');
+  s.folders = s.folders.filter(f=>f && typeof f==='object' && okId(f.id));
   /* save-time stamp used by boot to pick the newer of the two on-device copies;
      a future or non-numeric stamp (clock skew) must never win forever */
   if(typeof s.ts!=='number' || !(s.ts>0)) s.ts = 0;
@@ -184,8 +209,9 @@ function hydrate(s){
   s.folders.forEach(f=>{ if(typeof f.pinned==='undefined') f.pinned = true; });
   if(!Array.isArray(s.weights)) s.weights = [];
   s.weights = s.weights.filter(x=>x && typeof x.kg==='number' && x.kg>0 && typeof x.date==='string');
+  s.weights.forEach(fixId);
   if(!Array.isArray(s.trackedLifts)) s.trackedLifts = [];
-  s.trackedLifts = s.trackedLifts.filter(k=>typeof k==='string');
+  s.trackedLifts = s.trackedLifts.filter(k=>okKey(k) && k);
   if(!Array.isArray(s.deloads)) s.deloads = [];
   s.deloads = s.deloads.filter(d=>d && typeof d.s==='number' && typeof d.e==='number');
   s.deloads.forEach(d=>{
@@ -197,6 +223,10 @@ function hydrate(s){
   if(typeof s.mainFolder!=='string') s.mainFolder = null;
   if(typeof s.restTarget!=='number' || !(s.restTarget>=15 && s.restTarget<=1800)) s.restTarget = 120;
   if(typeof s.restSound!=='boolean') s.restSound = true;
+  if(typeof s.haptics!=='boolean') s.haptics = true;
+  if(typeof s.ghSha!=='string') s.ghSha = '';
+  if(typeof s.ghPend!=='string') s.ghPend = '';
+  if(typeof s.keepAwake!=='boolean') s.keepAwake = true;
   if(!SKIN_META[s.skin]) s.skin = 'locked'; /* util.js loads first; SKIN_META is the skin registry; retired skins land here */
   delete s.lang; /* the app is English-only again - drop the retired language flag */
   if(typeof s.ghRepo!=='string') s.ghRepo = '';
@@ -205,7 +235,8 @@ function hydrate(s){
   s.ghDirty = s.ghDirty ? 1 : 0;
   if(!s.lastActive || typeof s.lastActive!=='object' || typeof s.lastActive.id!=='string'
      || !s.lastActive.act || !Array.isArray(s.lastActive.act.exercises)
-     || !s.lastActive.act.exercises.every(e=>e && typeof e==='object' && Array.isArray(e.sets))) s.lastActive = null;
+     || !s.lastActive.act.exercises.every(e=>e && typeof e==='object' && Array.isArray(e.sets) && okKey(e.k))) s.lastActive = null;
+  if(s.lastActive) s.lastActive.act.exercises.forEach(fixSlot);
   if(!s.plates || !Array.isArray(s.plates.kg) || !Array.isArray(s.plates.lb)){
     s.plates = { kg:PLATE_DEF.kg.slice(), lb:PLATE_DEF.lb.slice() };
   }
@@ -341,7 +372,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState=
 /* view state (not persisted) */
 const V = { screen:'home', editTpl:null, viewFolder:null, exDetail:null, expanded:null,
             pickerCb:null, pickerQ:'', pickerG:'all', exQ:'', exG:'mine',
-            exTplFilter:'', exFilterNames:[], exMetric:'w', showArch:false,
+            exTplFilter:'', exFilterKeys:[], exMetric:'w', showArch:false,
             progArch:false, /* Programs screen: the Archive fold is open */
             progOrder:false, movedFolder:null, /* Programs reorder mode; the program just moved */
             histLimit:20, histQ:'', wkvol:0, /* weekly sets view: weeks back (0 = this week) */
