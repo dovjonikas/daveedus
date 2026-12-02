@@ -33,10 +33,22 @@ function renderPickerChips(){
   el.innerHTML = ['mine','all'].concat(EX_GROUPS).map(g=>
     `<button class="chip ${V.pickerG===g?'on':''}" onclick="V.pickerG='${g}'; renderPickerChips(); renderPickerList()">${chipLabel(g)}</button>`).join('');
 }
+/* exercise search: every word typed must be in the name, in any order -
+   "curl wrist" finds Dumbbell Wrist Curl too. Gym shorthand counts as the
+   words it stands for ("db wrist", "rdl", "ohp", "pullup"), and a dash is a
+   space, so "push up" finds Push-Up. */
+const EX_ALIAS = { db:'dumbbell', bb:'barbell', kb:'kettlebell', ohp:'overhead press',
+  rdl:'romanian deadlift', sldl:'stiff leg deadlift', bss:'bulgarian split squat',
+  ghr:'glute ham raise', hspu:'handstand push up', pullup:'pull up', pushup:'push up',
+  chinup:'chin up', situp:'sit up' };
+function exMatches(name, q){
+  const words = String(q||'').trim().toLowerCase().replace(/-/g,' ').split(/\s+/).filter(Boolean);
+  if(!words.length) return true;
+  const n = String(name||'').toLowerCase().replace(/-/g,' ');
+  return words.every(w=>n.includes(w) || (!!EX_ALIAS[w] && EX_ALIAS[w].split(' ').every(a=>n.includes(a))));
+}
 function filterExercises(q, g){
-  q = (q||'').trim().toLowerCase();
-  return allExercises().filter(x=>
-    (g==='all' || x.g===g) && (!q || x.n.toLowerCase().includes(q)))
+  return allExercises().filter(x=>(g==='all' || x.g===g) && exMatches(x.n, q))
     .sort((a,b)=>a.n.localeCompare(b.n));
 }
 function renderPickerList(){
@@ -44,8 +56,7 @@ function renderPickerList(){
   if(!el) return;
   let list;
   if(V.pickerG==='mine'){
-    const q = (V.pickerQ||'').trim().toLowerCase();
-    list = doneExerciseList().filter(x=>!q || x.n.toLowerCase().includes(q));
+    list = doneExerciseList().filter(x=>exMatches(x.n, V.pickerQ));
   }else{
     list = filterExercises(V.pickerQ, V.pickerG);
   }
@@ -275,9 +286,8 @@ function renderExList(){
   if(!el) return;
   let list;
   if(V.exG==='mine'){
-    const q = (V.exQ||'').trim().toLowerCase();
-    list = doneExerciseList().filter(x=>!q || x.n.toLowerCase().includes(q));
-    if(!list.length && !q){
+    list = doneExerciseList().filter(x=>exMatches(x.n, V.exQ));
+    if(!list.length && !(V.exQ||'').trim()){
       el.innerHTML = `<div class="empty">${t('exMineEmpty')}</div>`;
       return;
     }
