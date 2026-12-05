@@ -26,7 +26,7 @@ function shareTpl(id){
   const d = S.templates.find(x=>x.id===id);
   if(!d) return;
   const payload = { t:'tpl', name:d.name,
-    ex: d.ex.map(e=>{ lvlSyncBack(e); return { k:e.k, n:e.n||exName(e.k), s:e.s, r:e.r, ss:e.ss?1:0, m:(exInfo(e.k)||{}).m||0, alts:(e.alts||[]), pnote:e.pnote||'', ...(e.rt?{rt:e.rt}:{}), ...(e.x2?{x2:1}:{}), ...(e.base?{base:e.base}:{}), ...(e.dp?{dp:e.dp}:{}), ...(lvlsOf(e)?{ lvls:e.lvls.map(v=>({ k:v.k, n:v.n||exName(v.k), s:v.s, r:v.r, m:(exInfo(v.k)||{}).m||0 })), lvl:e.lvl||0 }:{}) }; }) };
+    ex: d.ex.map(e=>slotShare(e)) };
   const code = encodeShare(payload);
   openModal(`<h3>${t('tplShare')}<button class="x" onclick="closeModal()">✕</button></h3>
     <div style="color:var(--dim);font-size:14px;margin:0 4px 10px">${t('tplShareHint')}</div>
@@ -154,7 +154,10 @@ function importTplPayload(d, folderId){
        count twice (base plus body) everywhere totals are summed */
     const base = (typeof e.base==='number' && e.base>0 && e.base<=500 && !isBwEx(k) && !isTimeEx(k)) ? Math.round(e.base*10)/10 : 0;
     const dp = (typeof e.dp==='number' && e.dp>0 && e.dp<=10) ? Math.round(e.dp*1000)/1000 : 0;
-    const entry = { id:uid(), k, s:Math.max(1,Math.min(12,e.s|0||3)), r:normReps(e.r, isTimeEx(k)?600:50), ss:!!e.ss, alts, pnote:String(e.pnote||'').slice(0,200), ...(rt?{rt}:{}), ...(e.x2?{x2:true}:{}), ...(base?{base}:{}), ...(dp?{dp}:{}) };
+    /* top set + back-offs and a wave set-up - a timed hold has neither */
+    const bo = (!isTimeEx(k) && typeof e.bo==='number' && e.bo>=0.5 && e.bo<=0.99) ? Math.round(e.bo*100)/100 : 0;
+    const wave = isTimeEx(k) ? null : cleanWave(e.wave, true);
+    const entry = { id:uid(), k, s:Math.max(1,Math.min(12,e.s|0||3)), r:normReps(e.r, isTimeEx(k)?600:50), ss:!!e.ss, alts, pnote:String(e.pnote||'').slice(0,200), ...(rt?{rt}:{}), ...(e.x2?{x2:true}:{}), ...(base?{base}:{}), ...(dp?{dp}:{}), ...(bo?{bo}:{}), ...(wave?{wave}:{}) };
     /* progression ladder: validate each level, keep the sender's current rung */
     if(Array.isArray(e.lvls) && e.lvls.length>1){
       const lvls = [];

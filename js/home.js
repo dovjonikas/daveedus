@@ -109,7 +109,7 @@ function htmlHome(){
   /* stall nudge: the first tracked lift that stopped setting e1RM bests -
      one card at a time, snoozable, silent for lifts already on a wave */
   if(!dl){
-    const sk = S.trackedLifts.find(k=>!S.waves[k] && (S.stallSnooze[k]||0) < Date.now() && stallInfo(k));
+    const sk = S.trackedLifts.find(k=>!liftWaving(k) && (S.stallSnooze[k]||0) < Date.now() && stallInfo(k));
     if(sk){
       const si = stallInfo(sk);
       h += `<div class="card" style="display:flex;align-items:center;gap:10px">

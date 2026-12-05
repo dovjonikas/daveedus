@@ -144,6 +144,22 @@ function defaultState(){
    REPAIR, never reject: one malformed field must not cost the whole blob
    (a corrupt templates entry used to wipe intact history) - every field
    falls back to its own default instead. */
+/* a slot's wave as saved or shared, checked field by field - null when it is
+   not a wave this app can run. fresh = from a share code: the set-up only,
+   starting at week one. */
+function cleanWave(w, fresh){
+  if(!w || typeof w!=='object' || Array.isArray(w)) return null;
+  const num = (v, lo, hi) => typeof v==='number' && v>=lo && v<=hi;
+  const form = w.form==='5431' ? '5431' : (w.form==='5436' || w.form===undefined) ? '5436' : null;
+  if(!form || !num(w.base, 0.01, 500) || !num(w.step, 0.01, 10)) return null;
+  const inc = num(w.inc, 0, 10) ? w.inc : w.step;
+  if(fresh) return { form, base:w.base, step:w.step, inc, idx:0, rounds:0, startBest:0, started:Date.now() };
+  if(![0,1,2,3].includes(w.idx)) return null;
+  return { form, base:w.base, step:w.step, inc, idx:w.idx,
+    rounds: num(w.rounds, 0, 1e4) ? w.rounds : 0,
+    startBest: num(w.startBest, 0, 5000) ? w.startBest : 0,
+    started: num(w.started, 0, 1e14) ? w.started : 0 };
+}
 function hydrate(s){
   if(!s || typeof s!=='object' || Array.isArray(s)) return null;
   try{ delete s.__proto__; }catch(e){} /* harden against crafted import codes */
@@ -165,7 +181,12 @@ function hydrate(s){
     if(typeof tp.name!=='string') tp.name = '';
     fixId(tp);
     tp.ex = tp.ex.filter(e=>e && typeof e==='object' && okKey(e.k) && e.k);
-    tp.ex.forEach(fixSlot);
+    tp.ex.forEach(e=>{
+      fixSlot(e);
+      /* top set + back-offs and the slot's wave: kept only when they make sense */
+      if(e.bo!==undefined && !(typeof e.bo==='number' && e.bo>=0.5 && e.bo<=0.99)) delete e.bo;
+      if(e.wave!==undefined){ const w = cleanWave(e.wave); if(w) e.wave = w; else delete e.wave; }
+    });
   });
   if(!Array.isArray(s.history)) s.history = [];
   /* every field the render code reads without a guard is checked here: a

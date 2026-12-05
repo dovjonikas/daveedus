@@ -1,7 +1,7 @@
 /* Daveedus service worker - offline-first app shell.
    A release is one cache: filled in one go at install, served as it is, and
    replaced whole by the next release (a new CACHE name). */
-const CACHE = 'daveedus-v2.32.0';
+const CACHE = 'daveedus-v2.33.0';
 const PREFIX = 'daveedus-'; /* Dienius lives on the same origin - its caches are not ours to delete */
 const ASSETS = [
   './', './index.html', './css/style.css',

@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.32.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.33.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -218,13 +218,18 @@ const T = {
   goalEta:'at this pace, around {d}',
   stallTitle:'{n} looks stalled', stallSub:'{c} sessions without a new best. A 4-week wave breaks it: reps drop, weight climbs. Only your tracked lifts are watched like this.',
   stallGo:'Set up wave',
-  waveTitle:'4-week wave', waveMode:'Wave mode',
-  waveHint:'Week A: base ×5 · B: +step ×4 · C: +2 steps ×3 · D: base ×6, then a new round starts one step higher. The chip on the workout card fills each session’s weights.',
+  waveTitle:'Wave', waveMode:'Wave',
+  waveHint:'Week 1: base ×5 · 2: +step ×4 · 3: +2 steps ×3 · 4: base ×6, then a new round starts one step higher. The chip on the workout card fills each session’s weights.',
+  waveHint5431:'Top set: week 1 ×5, week 2 ×4 one step heavier, week 3 ×3, week 4 a single. Right after the single you say how it went: RPE 9 or easier and the next round starts heavier, harder and the round repeats.',
+  waveForm:'Form', wf5431:'5-4-3-1', wf5436:'5-4-3-6', waveInc:'Next round', waveSlotQ:'Workout',
+  waveRpeQ:'{n}, the single at {w}: was it RPE 9 or easier?', waveRpeYes:'Yes, 9 or easier', waveRpeNo:'No, harder',
+  waveRepeat:'{n}: same weights again next round',
+  boLabel:'Back-off', boHint:'Set 1 is the top set. The rest follow it at {p}% with the same reps.',
   waveEndHint:'The wave ends by itself: a new est. 1RM best during a round means it did its job; 3 rounds without one means it is time to deload or change the approach.',
-  waveRecFrom:'Suggested start: {w} · about 86% of your recent best est. 1RM - a five with a rep or two in reserve. Week D turns it into a six: the new-best attempt.',
+  waveRecFrom:'Suggested start: {w} · about 86% of your recent best est. 1RM - a five with a rep or two in reserve.',
   waveWin:'{n}: wave done - new best set. Back to normal progression.',
   waveFlat:'{n}: 3 rounds without a new best. Deload or change the approach.',
-  waveBase:'Week-A weight', waveStep:'Step',
+  waveBase:'Week 1 weight', waveStep:'Step per week',
   waveStart:'Start wave', waveStop:'Stop wave',
   waveOn:'Wave started', waveOff:'Wave stopped',
   waveChipHint:'This week’s wave target - tap to fill the sets',

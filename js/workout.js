@@ -211,7 +211,7 @@ function openExMenu(xi){
       ${item(ex.k!==ex.baseK?'on':'', ACT_ICONS.swap, t('swapTitle'), `openSwapMenu(${xi})`)}
       ${bw?'':item('', ACT_ICONS.plates, t('plates'), `openPlates(${xi})`)}
       ${item(ex.dropUi?'on':'', 'D+', t('dropTog'), `toggleDropUi(${xi})`)}
-      ${isTimeEx(ex.k)?'':item(S.waves[ex.k]?'on':'', '∿', t('waveMode'), `openWaveModal('${esc(ex.k)}')`)}
+      ${isTimeEx(ex.k)?'':item(waveFor(ex)?'on':'', '∿', t('waveMode'), `openWaveFor(${xi})`)}
       ${isTimeEx(ex.k)?'':item('', ACT_ICONS.star, t('maxBtn'), `addMaxCard(${xi})`)}
       ${notLast?item(ex.ss?'on':'', ACT_ICONS.link, t('superset'), `toggleWoSS(${xi})`):''}
       ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `removeWorkoutEx(${xi})`)}
@@ -474,22 +474,129 @@ function masteryFact(exercises){
        : wks > 12 ? t('mfMo',{n:best.name, m:Math.round(wks/4.345)})
        : t('mfWks',{n:best.name, w:wks});
 }
-/* ===== 4-week wave (the stage after linear progress stalls) =====
-   Fixed weekly prescription off a base weight: A base x5, B +step x4,
-   C +2 steps x3, D base x6 - then the next round starts one step higher.
-   State lives in S.waves[k] = { base, step (kg), idx 0-3, startBest (e1RM kg
-   at start), started (ts), rounds } and advances once per finished session
-   that logged working sets on that lift.
-
-   The wave ENDS ITSELF (wave blocks are 3-6 weeks in practice, never open-
-   ended - and 5/3/1-style cycling progresses only until the milestone is
-   hit or missed): at each round wrap it checks
-   - WIN: a session during the wave beat the pre-wave all-time e1RM best
-     (week D's base x6 is exactly that attempt) -> back to normal progression;
-   - FLAT: 3 full rounds without a new best -> stop, deload or change the lift. */
+/* ===== waves (the stage after linear progress stalls) =====
+   A fixed weekly prescription off a base weight, in one of two forms:
+   - '5431', the top-set wave: week 1 base x5, 2 +step x4, 3 +2 steps x3,
+     4 +3 steps x1 - a single. Right after the single the lifter says how hard
+     it was: RPE 9 or easier and the next round starts `inc` heavier; harder,
+     and the round repeats at the same weights. It runs until stopped.
+   - '5436', the classic 4-week wave: 1 base x5, 2 +step x4, 3 +2 steps x3,
+     4 base x6 (the new-best attempt), and the next round starts one step up.
+     It ENDS ITSELF at a round wrap: a new e1RM best during the wave (WIN,
+     back to normal progression) or 3 rounds without one (FLAT, deload or
+     change the lift).
+   A wave belongs to one workout SLOT (te.wave): Upper A's bench can wave while
+   Upper B's bench keeps its plain 3 x 6-8. Waves started before slots carried
+   them live on in S.waves[k], for the lift in every workout, until they end
+   or are edited from a slot (the edit moves them onto it).
+   State: { form, base, step, inc (kg), idx 0-3, rounds, startBest (e1RM kg at
+   start, classic only), started (ts) }; it advances once per finished session
+   that logged working sets on the slot. */
+const WAVE_FORMS = { '5436':[[0,5],[1,4],[2,3],[0,6]], '5431':[[0,5],[1,4],[2,3],[3,1]] };
 function waveTarget(wv){
-  const p = [[0,5],[1,4],[2,3],[0,6]][wv.idx];
+  const p = (WAVE_FORMS[wv.form] || WAVE_FORMS['5436'])[wv.idx];
   return { w: Math.round((wv.base + p[0]*wv.step)*1e6)/1e6, r: p[1] };
+}
+/* "5-4-3-1 · W2 · 102.5×4" - a wave in one line, for chips and the editor */
+function waveLabel(wv){
+  const wt = waveTarget(wv);
+  return t('wf'+(wv.form==='5431'?'5431':'5436')) + ' · W' + (wv.idx+1) + ' · ' + fmtW(kg2u(wt.w)) + '×' + wt.r;
+}
+/* the wave a session exercise follows: its slot's own while the slot is on
+   that lift (a variant swapped in for today is not), else the lift's older one */
+function waveFor(ex){
+  if(!ex || ex.max) return null;
+  const te = tplEntryFor(ex);
+  if(te && te.wave && te.k===ex.k) return te.wave;
+  return (S.waves||{})[ex.k] || null;
+}
+/* is the lift waving anywhere - a slot or the older lift-wide wave */
+function liftWaving(k){
+  return !!(S.waves||{})[k] || S.templates.some(tp=>tp.ex.some(e=>e.k===k && e.wave));
+}
+/* ===== top set + back-off sets (te.bo, a share such as 0.9) =====
+   The slot's first working set is the TOP SET; every working set after it is
+   a back-off at bo x the top set's load (machine base included), on the plate
+   step, with the same reps. Back-offs are never written into the fields: they
+   offer the numbers (placeholder, one tap, stepper, plates) and follow the top
+   set while it is typed, so a back-off typed by hand is never overwritten. */
+function boOf(ex){
+  if(!ex || ex.max) return 0;
+  const te = tplEntryFor(ex);
+  return (te && te.bo) || 0;
+}
+function topIdx(ex){ return ex.sets.findIndex(s=>!s.warm && !s.drop); }
+function boLoad(ex, topW, bo){
+  const base = kg2u(ex.base||0), st = stepU();
+  const v = Math.round(((topW + base)*bo - base)/st)*st;
+  return Math.round((isBwEx(ex.k) ? v : Math.max(0, v))*1e6)/1e6;
+}
+/* what the PROGRAM says a set should be, before last time's numbers do -
+   display unit, { w, r } (either may be NaN), null when there is no plan:
+   a back-off follows the top set as it stands (typed, else its own plan or
+   suggestion); a wave sets the top set (with no back-offs, every working set)
+   to this week's prescription - never on a deload pass. */
+function planFor(ex, si){
+  const s = ex.sets[si];
+  if(!s || s.warm || s.drop || ex.max) return null;
+  const top = topIdx(ex), bo = boOf(ex);
+  if(bo && top >= 0 && si > top){
+    const tv = setNow(ex, top);
+    return { w: isNaN(tv.w) ? NaN : boLoad(ex, tv.w, bo), r: tv.r };
+  }
+  const wv = woIsDeload() ? null : waveFor(ex);
+  if(wv && (si===top || !bo)){
+    const wt = waveTarget(wv);
+    return { w: kg2u(wt.w), r: wt.r };
+  }
+  return null;
+}
+/* a set's numbers as they stand: typed, else the plan, else last time
+   (deload / comeback scaled), else the set above */
+function setNow(ex, si){
+  const s = ex.sets[si];
+  let w = parseNum(s.w), r = parseNum(s.r);
+  if(isNaN(w) || isNaN(r)){
+    const p = planFor(ex, si);
+    const g = p ? null : ghostFor(ex, si);
+    const src = p || (g ? { w: kg2u(sugW(ex, s.warm, ghostW(ex,g))), r: g.reps } : carryFor(ex, si));
+    if(src){ if(isNaN(w)) w = src.w; if(isNaN(r)) r = src.r; }
+  }
+  return { w, r };
+}
+/* back-off fields show the new numbers while the top set is being typed */
+function refreshBoHints(xi){
+  const ex = S.active.exercises[xi];
+  const top = topIdx(ex);
+  ex.sets.forEach((s,i)=>{
+    if(i<=top || s.done || s.warm || s.drop) return;
+    const pl = planFor(ex, i);
+    if(!pl) return;
+    const wi = document.getElementById('w-'+xi+'-'+i), ri = document.getElementById('r-'+xi+'-'+i);
+    if(wi && !isNaN(pl.w)) wi.placeholder = fmtW(pl.w);
+    if(ri && !isNaN(pl.r)) ri.placeholder = String(pl.r);
+  });
+}
+/* the single of a top-set wave is done and the next round waits on how hard it was */
+function needsRpe(ex){
+  const wv = waveFor(ex);
+  if(!wv || wv.form!=='5431' || wv.idx!==3 || woIsDeload()) return false;
+  const top = topIdx(ex);
+  return top >= 0 && !!ex.sets[top].done;
+}
+function askRpe(ex, then){
+  const s = ex.sets[topIdx(ex)];
+  const w = parseNum(s.w);
+  const ans = v => { ex.wrpe = v; save(); if(then) then(); };
+  ask(t('waveRpeQ', { n:ex.name, w: isNaN(w) ? '' : fmtW(w)+' '+unitL() }), t('waveRpeYes'), ()=>ans(1),
+    { alt:{ label:t('waveRpeNo'), fn:()=>ans(2) } });
+}
+/* the wave sheet from a workout card: the card's own slot */
+function openWaveFor(xi){
+  const ex = S.active.exercises[xi];
+  const te = tplEntryFor(ex);
+  if(te && te.k===ex.k) openWaveModal(ex.k, S.active.tplId, te.id);
+  else openWaveModal(ex.k);
 }
 /* week-A start suggestion: ~85.5% of the best recent e1RM, rounded to the
    plate step - a five with a rep or two in reserve (5 @ 1-2 RIR sits around
@@ -546,17 +653,18 @@ function waveVerdict(k, wv){
   }
   return (wv.rounds||0) >= 3 ? 'flat' : null;
 }
-/* fill this session's empty working sets with the week's prescription */
+/* fill this session's empty working sets with the week's prescription - with
+   back-offs only the top set: they keep following it (see planFor) */
 function applyWave(xi){
   const ex = S.active.exercises[xi];
-  if(!ex) return;
-  const wv = S.waves[ex.k];
-  if(!wv) return;
-  const wt = waveTarget(wv);
-  ex.sets.forEach(s=>{
-    if(s.done || s.warm || s.drop) return;
-    if(!s.w) s.w = fmtW(kg2u(wt.w));
-    if(!s.r) s.r = String(wt.r);
+  if(!ex || !waveFor(ex)) return;
+  const top = boOf(ex) ? topIdx(ex) : -1;
+  ex.sets.forEach((s,si)=>{
+    if(s.done || s.warm || s.drop || (top>=0 && si!==top)) return;
+    const pl = planFor(ex, si);
+    if(!pl) return;
+    if(!s.w && !isNaN(pl.w)) s.w = fmtW(pl.w);
+    if(!s.r && !isNaN(pl.r)) s.r = String(pl.r);
   });
   save(); render();
 }
@@ -572,21 +680,55 @@ function lastTopW(k){
   }
   return 0;
 }
-function openWaveModal(k){
-  const wv = S.waves[k];
-  /* step defaults to the lift's progression step from any template, else one plate pair */
-  let dp = 0;
-  for(const tp of S.templates){ const e = tp.ex.find(x=>x.k===k && x.dp); if(e){ dp = e.dp; break; } }
+/* the lift's slots in the programs in use - where a wave can live */
+function waveSlots(k){
+  const live = new Set(activeFolders().map(f=>f.id));
+  const out = [];
+  for(const tp of S.templates){
+    if(!live.has(tp.folderId)) continue;
+    for(const e of tp.ex) if(e.k===k) out.push({ tpl:tp, te:e });
+  }
+  return out;
+}
+/* the slot a wave sheet is about, or null (the lift's own, older-style wave) */
+function waveSlot(ref){
+  const te = ref && ref.teId ? slotById(ref.tplId, ref.teId) : null;
+  return te && te.k===ref.k ? te : null;
+}
+/* The wave sheet. With a workout slot (tplId + teId) the wave belongs to that
+   slot. Opened for a lift alone (Home's stall card), it picks the lift's slot
+   in the main program and lets the lifter choose when there are several; a
+   lift in no program gets the older lift-wide wave. */
+function openWaveModal(k, tplId, teId, choose){
+  const slots = waveSlots(k);
+  if(!teId && slots.length){
+    const main = mainFolderId();
+    const pick = slots.find(x=>x.tpl.folderId===main) || slots[0];
+    tplId = pick.tpl.id; teId = pick.te.id;
+    choose = slots.length > 1;
+  }
+  V.waveRef = { k, tplId:tplId||null, teId:teId||null };
+  const te = waveSlot(V.waveRef);
+  const tpl = te ? S.templates.find(x=>x.id===tplId) : null;
+  const wv = (te && te.wave) || S.waves[k] || null;
+  /* step defaults to the slot's progression step, then any slot's, else one plate pair */
+  let dp = (te && te.dp) || 0;
+  if(!dp) for(const tp of S.templates){ const e = tp.ex.find(x=>x.k===k && x.dp); if(e){ dp = e.dp; break; } }
+  V.waveForm = wv ? (wv.form==='5431' ? '5431' : '5436') : '5431';
   V.waveStep = wv ? wv.step : (dp || dpSteps()[1]);
+  V.waveInc = wv ? (wv.inc || wv.step) : dpSteps()[1];
   /* prefill: an active wave shows its own base; a new one auto-fills the
      e1RM-derived suggestion and falls back to the last top set */
   const rec = wv ? 0 : waveRecommend(k);
   const base = wv ? wv.base : (rec || lastTopW(k));
   const recLine = rec ? `<div style="font-size:12px;color:var(--accent-soft);font-weight:600;margin:6px 2px 0">${t('waveRecFrom',{w:wu(rec,true)})}</div>` : '';
+  const chooser = choose ? `<div class="ctlrow"><span class="clbl wide">${t('waveSlotQ')}</span>` +
+    slots.map(x=>`<button class="rangetog ${x.te.id===teId?'acc':''}" onclick="openWaveModal('${esc(k)}','${x.tpl.id}','${x.te.id}',1)">${esc(x.tpl.name)}</button>`).join('') + `</div>` : '';
   openModal(`<h3>${esc(exName(k))}<button class="x" onclick="closeModal()">✕</button></h3>
-    <div class="pvsub" style="margin-bottom:10px">${t('waveTitle')}${wv?` · W${wv.idx+1} · R${(wv.rounds||0)+1}`:''}</div>
-    <div style="font-size:13px;color:var(--dim);line-height:1.5;margin:0 2px 10px">${t('waveHint')}</div>
-    <div style="font-size:12px;color:var(--ghost);line-height:1.5;margin:0 2px 14px">${t('waveEndHint')}</div>
+    <div class="pvsub" style="margin-bottom:10px">${t('waveTitle')}${tpl?' · '+esc(tpl.name):''}${wv?` · W${wv.idx+1} · R${(wv.rounds||0)+1}`:''}</div>
+    ${chooser}
+    <div class="ctlrow" id="wave-forms"></div>
+    <div id="wave-hint" style="font-size:13px;color:var(--dim);line-height:1.5;margin:0 2px 12px"></div>
     <div class="ctlrow">
       <span class="clbl wide">${t('waveBase')}</span>
       <input id="wave-base" type="text" inputmode="decimal" class="nameinput" style="width:110px;text-align:center;font-weight:700"
@@ -595,40 +737,66 @@ function openWaveModal(k){
     </div>
     ${recLine}
     <div class="ctlrow" id="wave-steps"></div>
-    <button class="btn primary" style="margin-top:14px" onclick="saveWave('${k}')">${ACT_ICONS.check} ${wv?t('saveDone'):t('waveStart')}</button>
-    ${wv?`<button class="btn danger" onclick="stopWave('${k}')">${t('waveStop')}</button>`:''}`);
-  renderWaveSteps();
+    <div class="ctlrow" id="wave-incs"></div>
+    <button class="btn primary" style="margin-top:14px" onclick="saveWave()">${ACT_ICONS.check} ${wv?t('saveDone'):t('waveStart')}</button>
+    ${wv?`<button class="btn danger" onclick="stopWave()">${t('waveStop')}</button>`:''}`);
+  renderWaveParts();
   setTimeout(()=>{ const i=$('#wave-base'); if(i && !wv) i.focus(); }, 60);
 }
-function renderWaveSteps(){
-  const el = $('#wave-steps');
-  if(!el) return;
-  el.innerHTML = `<span class="clbl wide">${t('waveStep')}</span>` +
-    dpSteps().map(v=>`<button class="rangetog ${Math.abs(V.waveStep-v)<.01?'acc':''}"
-      onclick="V.waveStep=${v}; renderWaveSteps()">+${fmtW(kg2u(v))}</button>`).join('');
+/* the parts of the sheet that follow the chips: form, hint, step, round step */
+function renderWaveParts(){
+  const f = $('#wave-forms');
+  if(f) f.innerHTML = `<span class="clbl wide">${t('waveForm')}</span>` + ['5431','5436'].map(x=>
+    `<button class="rangetog ${V.waveForm===x?'acc':''}" onclick="V.waveForm='${x}'; renderWaveParts()">${t('wf'+x)}</button>`).join('');
+  const h = $('#wave-hint');
+  if(h) h.innerHTML = V.waveForm==='5431' ? esc(t('waveHint5431'))
+    : esc(t('waveHint')) + `<br><span style="color:var(--ghost)">${esc(t('waveEndHint'))}</span>`;
+  const s = $('#wave-steps');
+  if(s) s.innerHTML = `<span class="clbl wide">${t('waveStep')}</span>` + dpSteps().map(v=>
+    `<button class="rangetog ${Math.abs(V.waveStep-v)<.01?'acc':''}" onclick="V.waveStep=${v}; renderWaveParts()">+${fmtW(kg2u(v))}</button>`).join('');
+  const n = $('#wave-incs');
+  if(n){
+    n.style.display = V.waveForm==='5431' ? '' : 'none';
+    n.innerHTML = `<span class="clbl wide">${t('waveInc')}</span>` + dpSteps().map(v=>
+      `<button class="rangetog ${Math.abs(V.waveInc-v)<.01?'acc':''}" onclick="V.waveInc=${v}; renderWaveParts()">+${fmtW(kg2u(v))}</button>`).join('');
+  }
+}
+/* the sheet's target: the slot or lift it was opened for (k alone = the lift's own wave) */
+function waveTargetRef(k){
+  return (V.waveRef && (!k || V.waveRef.k===k)) ? V.waveRef : { k };
 }
 function saveWave(k){
+  const ref = waveTargetRef(k);
+  k = ref.k;
   const v = parseNum(($('#wave-base')||{}).value);
   const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*1e6)/1e6) : 0; /* 230 lb stays 230 lb */
   if(!kg){ toast(t('warmNeedW')); return; }
-  const prev = S.waves[k];
-  /* the WIN bar is the CURRENT-FORM best (recent window), not the lifetime
-     record - during a cut or a comeback the wave should reward beating who
-     you are now. Editing an active wave keeps its history intact. */
+  const te = waveSlot(ref);
+  const prev = (te && te.wave) || S.waves[k] || null;
+  /* the WIN bar of a classic wave is the CURRENT-FORM best (recent window), not
+     the lifetime record - during a cut or a comeback the wave should reward
+     beating who you are now. Editing an active wave keeps its history intact. */
   const series = recentSeries(k);
-  S.waves[k] = {
-    base:kg, step:Math.round(V.waveStep*1e6)/1e6, /* micro-kg: 5 lb must stay 5 lb, not 5.0001 */
+  const step = Math.round((V.waveStep || dpSteps()[1])*1e6)/1e6; /* micro-kg: 5 lb must stay 5 lb, not 5.0001 */
+  const wv = {
+    form: V.waveForm || (prev && prev.form) || '5436',
+    base:kg, step, inc: Math.round((V.waveInc || step)*1e6)/1e6,
     idx: prev ? prev.idx : 0,
-    startBest: prev ? prev.startBest : (series.length ? Math.max(...series.map(p=>p.v)) : 0),
-    started: prev ? prev.started : Date.now(),
+    startBest: prev ? (prev.startBest||0) : (series.length ? Math.max(...series.map(p=>p.v)) : 0),
+    started: prev ? (prev.started||Date.now()) : Date.now(),
     rounds: prev ? (prev.rounds||0) : 0
   };
+  /* the slot owns it from now on - an older lift-wide wave moves onto it */
+  if(te){ te.wave = wv; delete S.waves[k]; }
+  else S.waves[k] = wv;
   delete S.stallSnooze[k];
   save(); closeModal(); render(); scheduleCloudSync();
   toast(t('waveOn'));
 }
 function stopWave(k){
-  delete S.waves[k];
+  const ref = waveTargetRef(k);
+  const te = waveSlot(ref);
+  if(te && te.wave) delete te.wave; else delete S.waves[ref.k];
   save(); closeModal(); render(); scheduleCloudSync();
   toast(t('waveOff'));
 }
@@ -637,7 +805,7 @@ function stopWave(k){
    sets all reached the top of the rep range, offer +step on today's weights ===== */
 function dpDue(ex){
   if(!ex.dp || isTimeEx(ex.k)) return false;
-  if(S.waves[ex.k]) return false;                          /* the wave owns this lift now */
+  if(waveFor(ex)) return false;                            /* the wave owns this lift now */
   if(woIsDeload()) return false;                            /* not on a deload pass */
   if(cbFactor(ex) < 1) return false;                       /* never offer +weight right after a break */
   if(ex.sets.some(s=>s.done || s.w)) return false;         /* already lifting / typed */
@@ -652,8 +820,9 @@ function applyDp(xi){
   const ex = S.active.exercises[xi];
   if(!ex || !ex.dp) return;
   let carry = null; /* sets beyond last session's count reuse the previous suggestion */
+  const top = boOf(ex) ? topIdx(ex) : -1; /* with back-offs only the top set moves - they follow it */
   ex.sets.forEach((s,si)=>{
-    if(s.done || s.warm || s.drop || s.w) return;
+    if(s.done || s.warm || s.drop || s.w || (top>=0 && si!==top)) return;
     const g = ghostFor(ex,si);
     const w = g ? ghostW(ex,g) + ex.dp : carry;
     if(w==null) return;
@@ -776,8 +945,11 @@ function htmlWorkout(){
         : s.drop ? `<button class="dropbtn del" onclick="removeDrop(${xi},${si})">✕</button>`
         : ex.dropUi ? `<button class="dropbtn" onclick="addDrop(${xi},${si})">D+</button>`
         : '<div></div>';
-      const c = g ? null : carryFor(ex, si);
-      const wph = g ? wu(sugW(ex, s.warm, ghostW(ex,g))) : (c && !isNaN(c.w)) ? fmtW(c.w) : (bw ? '+' : unitL());
+      /* the program's plan first (a back-off off the top set, the wave's week), then last time */
+      const pl = planFor(ex, si);
+      const c = (g || pl) ? null : carryFor(ex, si);
+      const wph = (pl && !isNaN(pl.w)) ? fmtW(pl.w) : g ? wu(sugW(ex, s.warm, ghostW(ex,g))) : (c && !isNaN(c.w)) ? fmtW(c.w) : (bw ? '+' : unitL());
+      const rph = (pl && !isNaN(pl.r)) ? pl.r : g ? g.reps : (c && !isNaN(c.r)) ? c.r : (tm?'s':'×');
       const isCur = si === firstNotDone;                          /* the set to do now */
       const isLocked = firstNotDone!==-1 && !s.done && !isCur;    /* later sets: ✓ waits its turn */
       /* the rest bar is a SIBLING of the row, not a child - otherwise the done
@@ -789,7 +961,7 @@ function htmlWorkout(){
           <div class="prev">${prevTxt}</div>
           <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${wph}" value="${esc(s.w)}"
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'w',this.value)">
-          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${g ? g.reps : (c && !isNaN(c.r)) ? c.r : (tm?'s':'×')}" value="${esc(s.r)}"
+          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${rph}" value="${esc(s.r)}"
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'r',this.value)">
           <button class="checkbtn ${chkCls}${isCur?' cur':''}" onclick="${hapClick(`toggleSet(${xi},${si})`)}">${ACT_ICONS.check}${hapLabel(`toggleSet(${xi},${si})`)}</button>
           ${rowBtn}
@@ -816,8 +988,8 @@ function htmlWorkout(){
         <div class="exname" onclick="openExDetailByKey('${esc(ex.k)}')">${esc(ex.name)}</div>
         ${mx?`<span class="maxchip">${t('maxBadge')}</span>`:''}
         ${statusBadge}
-        ${(!tm && !dl && !mx && S.waves[ex.k] && !exFullyDone(ex))?(w=>{const wt=waveTarget(w);
-          return `<button class="dpchip" onclick="applyWave(${xi})" title="${t('waveChipHint')}">W${w.idx+1} ${fmtW(kg2u(wt.w))}×${wt.r}</button>`;})(S.waves[ex.k]):''}
+        ${(!tm && !dl && !mx && waveFor(ex) && !exFullyDone(ex))?(w=>{const wt=waveTarget(w);
+          return `<button class="dpchip" onclick="applyWave(${xi})" title="${t('waveChipHint')}">W${w.idx+1} ${fmtW(kg2u(wt.w))}×${wt.r}</button>`;})(waveFor(ex)):''}
         ${dpDue(ex)?`<button class="dpchip" onclick="applyDp(${xi})" title="${t('dpChipHint')}">+${fmtW(kg2u(ex.dp))}</button>`:''}
         ${lvlL?`<button class="dpchip" onclick="openLvlSheet(${xi})" title="${t('lvlSheetTitle')}">L${(lte.lvl||0)+1}/${lvlL.length}</button>`:''}
         ${mx?'':`<div class="extarget" onclick="openTargetEdit(${xi})">${ex.targetSets}×${ex.targetReps}${tm?'s':''}</div>`}
@@ -886,7 +1058,7 @@ function saveBase(xi){
 function tplEntryFor(ex){
   /* a session-only addition has no slot - a duplicate of a template lift added
      for today must never edit that lift's slot through the key fallback */
-  if(!ex || ex.adhoc) return null;
+  if(!ex || ex.adhoc || !S.active) return null;
   const tpl = S.templates.find(t=>t.id===S.active.tplId);
   if(!tpl) return null;
   /* slot id first - exact even with duplicate exercise keys; key match as fallback */
@@ -1242,7 +1414,11 @@ function dismissRest(){
   if(S.active) S.active.rest = null;
   save(); render();
 }
-function onSetInput(xi,si,f,v){ S.active.exercises[xi].sets[si][f]=v; saveSoon(); }
+function onSetInput(xi,si,f,v){
+  const ex = S.active.exercises[xi];
+  ex.sets[si][f]=v; saveSoon();
+  if(boOf(ex) && si===topIdx(ex)) refreshBoHints(xi); /* the back-offs follow the top set as it is typed */
+}
 /* the note field waits behind the note button (one empty field per card was a
    lot of scrolling between sets); opening it puts the keyboard straight up */
 function openNote(xi){
@@ -1372,6 +1548,7 @@ function autoWarmup(xi){
     const s = ex.sets[i];
     if(s.warm || s.drop) continue;
     w = parseNum(s.w);
+    if(isNaN(w)){ const pl = planFor(ex,i); if(pl && !isNaN(pl.w)) w = pl.w; } /* the wave's top set */
     if(isNaN(w)){ const g = ghostFor(ex,i); if(g) w = kg2u(sugW(ex, false, ghostW(ex,g))); }
     if(isNaN(w) && ex.max){ const p = maxPlan(ex)[0]; if(p!=null) w = p; } /* a max test warms up to its opener */
     break;
@@ -1510,7 +1687,9 @@ function toggleSet(xi,si){
   if(s.done){
     /* sets are completed in order - only the last completed set can be un-done */
     if(ex.sets.slice(si+1).some(x=>x.done)) return;
-    s.done=false; s.cls=''; updateExDone(ex); save(); render(); return;
+    s.done=false; s.cls='';
+    if(si===topIdx(ex)) delete ex.wrpe; /* the single is undone: its answer goes with it */
+    updateExDone(ex); save(); render(); return;
   }
   /* only the current set (first not-done) can be completed */
   if(ex.sets.findIndex(x=>!x.done) !== si) return;
@@ -1519,6 +1698,9 @@ function toggleSet(xi,si){
   const dl = woIsDeload();
   const att = !!ex.max && !s.warm;           /* a max attempt: one rep made, or none (markAttempt) */
   let w = parseNum(s.w), r = parseNum(s.r);  /* w is in the display unit */
+  /* the program's plan first (a back-off off the top set, the wave's week), then last time */
+  const pl = att ? null : planFor(ex, si);
+  if(pl){ if(isNaN(w) && !isNaN(pl.w)) w = pl.w; if(isNaN(r) && !isNaN(pl.r)) r = pl.r; }
   if(isNaN(w) && g) w = kg2u(sugW(ex, s.warm, ghostW(ex,g)));
   if(isNaN(w) && att){ const p = maxPlan(ex)[attemptNo(ex, si)]; if(p!=null) w = p; }
   if(isNaN(r) && g) r = g.reps;
@@ -1581,13 +1763,15 @@ function toggleSet(xi,si){
   for(let i=0; i<fex.sets.length; i++){
     if(!fex.sets[i].done){
       /* never on a max card: the keyboard popping up through a 4-minute rest is noise */
-      if(!fex.max && !ghostFor(fex,i) && !fex.sets[i].warm && !String(fex.sets[i].w).trim() && fx===xi){
+      if(!fex.max && !ghostFor(fex,i) && !planFor(fex,i) && !fex.sets[i].warm && !String(fex.sets[i].w).trim() && fx===xi){
         const el = document.getElementById('w-'+fx+'-'+i);
         if(el) el.focus();
       }
       break;
     }
   }
+  /* the single of a top-set wave: how hard it was, asked while it is fresh */
+  if(si===topIdx(ex) && !ex.wrpe && needsRpe(ex)) askRpe(ex);
 }
 function addSet(xi){
   const ex = S.active.exercises[xi];
@@ -1663,6 +1847,7 @@ function finishWorkout(asked){
       if(ex.adhoc) o.adhoc = 1; /* standalone addition - ghosts next time even if the key overlaps the template */
       if(ex.max) o.max = 1;     /* a max test: counts for records, never for training (isRecordEntry) */
       if(v.base > 0) o.mb = v.base; /* machine base: logged weights are added-only, totals include this */
+      if(ex.wrpe && v.k===ex.k) o.wrpe = ex.wrpe; /* a top-set wave's single: 1 = RPE 9 or easier, 2 = harder */
       exercises.push(o);
     });
   });
@@ -1675,6 +1860,9 @@ function finishWorkout(asked){
   /* an attempt nobody needed (the test ended on a miss, or on a best) is not unfinished work */
   const unfinished = S.active.exercises.some(ex=>!ex.ghost && ex.sets.some(s=>!s.done && !(ex.max && !s.warm)));
   if(unfinished && asked!==true){ ask(t('woFinishPart'), t('woFinishSave'), ()=>finishWorkout(true)); return; }
+  /* a top-set wave's single with no answer yet: the next round depends on it */
+  const rq = woIsDeload() ? null : S.active.exercises.find(ex=>!ex.ghost && !ex.wrpe && needsRpe(ex));
+  if(rq){ askRpe(rq, ()=>finishWorkout(asked)); return; }
   /* detect all-time PRs BEFORE this workout enters history - never on a deload
      pass, except a max test done on one */
   const isDl = woIsDeload();
@@ -1730,28 +1918,39 @@ function finishWorkout(asked){
      deload) - AFTER the entry lands in history, so the fresh session counts
      toward the verdict. After week D the round wraps and the wave judges
      itself: new best during the wave = job done, 3 dry rounds = stop. */
-  const wrapped = [], ended = [];
+  const wrapped = [], ended = [], repeated = [];
   const advanced = new Set();
   const waveSnaps = []; /* pre-advance snapshots - Continue restores them verbatim, even auto-ended waves */
   if(!isDl){
+    const tplW = S.templates.find(x=>x.id===S.active.tplId);
     for(const e of exercises){
-      const wv = S.waves[e.k];
-      if(e.max || !wv || advanced.has(e.k)) continue; /* a test is no wave week */
+      if(e.max) continue; /* a test is no wave week */
       if(!e.sets.some(s=>!s.warm && !s.drop)) continue;
-      advanced.add(e.k);
-      waveSnaps.push({ k:e.k, prev:Object.assign({}, wv) });
+      /* the slot's own wave while the slot is on this lift, else the lift's older one */
+      const te = (tplW && e.te) ? tplW.ex.find(x=>x.id===e.te) : null;
+      const slot = (te && te.wave && te.k===e.k) ? te : null;
+      const wv = slot ? slot.wave : S.waves[e.k];
+      if(!wv || advanced.has(wv)) continue;
+      advanced.add(wv);
+      waveSnaps.push(slot ? { tpl:tplW.id, te:slot.id, prev:JSON.parse(JSON.stringify(wv)) } : { k:e.k, prev:Object.assign({}, wv) });
       wv.idx++;
-      if(wv.idx > 3){
-        wv.idx = 0;
-        wv.rounds = (wv.rounds||0) + 1;
-        const verdict = waveVerdict(e.k, wv);
-        if(verdict){
-          delete S.waves[e.k];
-          ended.push({ k:e.k, verdict });
-        }else{
-          wv.base = Math.round((wv.base + wv.step)*1e6)/1e6;
-          wrapped.push({ k:e.k, base:wv.base });
-        }
+      if(wv.idx <= 3) continue;
+      wv.idx = 0;
+      wv.rounds = (wv.rounds||0) + 1;
+      if(wv.form==='5431'){
+        /* the single decides: RPE 9 or easier moves the round up, harder (or no
+           single at all) repeats it at the same weights */
+        if(e.wrpe===1){ wv.base = Math.round((wv.base + (wv.inc||wv.step))*1e6)/1e6; wrapped.push({ k:e.k, base:wv.base }); }
+        else repeated.push({ k:e.k, base:wv.base });
+        continue;
+      }
+      const verdict = waveVerdict(e.k, wv);
+      if(verdict){
+        if(slot) delete slot.wave; else delete S.waves[e.k];
+        ended.push({ k:e.k, verdict });
+      }else{
+        wv.base = Math.round((wv.base + wv.step)*1e6)/1e6;
+        wrapped.push({ k:e.k, base:wv.base });
       }
     }
   }
@@ -1786,6 +1985,7 @@ function finishWorkout(asked){
   showSummary(dur, vol, exercises.reduce((a,e)=>a+e.sets.length,0), prs, fact);
   if(ended.length) toast(t(ended[0].verdict==='win'?'waveWin':'waveFlat', {n:exName(ended[0].k)}));
   else if(wrapped.length) toast(t('waveNextRound',{n:exName(wrapped[0].k), w:wu(wrapped[0].base,true)}));
+  else if(repeated.length) toast(t('waveRepeat',{n:exName(repeated[0].k), w:wu(repeated[0].base,true)}));
   else if(lvlUps.length) toast(t('lvlUpToast',{n:lvlUps[0]}));
 }
 function showSummary(dur, vol, setsDone, prs, fact){
@@ -1913,9 +2113,10 @@ function stepWeight(d){
   if(m[1]==='r'){ /* reps field: step by ±1 */
     let cur = parseNum(stepEl.value);
     if(isNaN(cur)){
+      const pl = planFor(ex, si);
       const g = ghostFor(ex, si);
       const c = g ? null : carryFor(ex, si);
-      cur = g ? g.reps : (c && !isNaN(c.r)) ? c.r : 0;
+      cur = (pl && !isNaN(pl.r)) ? pl.r : g ? g.reps : (c && !isNaN(c.r)) ? c.r : 0;
     }
     const st = repStep(stepEl.id);
     cur = Math.max(1, Math.round(cur + (d<0?-st:st)));
@@ -1929,8 +2130,9 @@ function stepWeight(d){
     /* start from the value the placeholder is showing (deload/comeback-scaled, base-adjusted) */
     const g = ghostFor(ex, si);
     const plan = (ex.max && !ex.sets[si].warm) ? maxPlan(ex)[attemptNo(ex, si)] : null;
+    const pl = planFor(ex, si);
     const c = (g || plan!=null) ? null : carryFor(ex, si);
-    cur = g ? kg2u(sugW(ex, ex.sets[si].warm, ghostW(ex,g))) : plan!=null ? plan : (c && !isNaN(c.w)) ? c.w : 0;
+    cur = (pl && !isNaN(pl.w)) ? pl.w : g ? kg2u(sugW(ex, ex.sets[si].warm, ghostW(ex,g))) : plan!=null ? plan : (c && !isNaN(c.w)) ? c.w : 0;
   }
   cur = Math.round((cur + d) * 100) / 100;
   if(!isBwEx(ex.k) && cur < 0) cur = 0; /* assisted bodyweight may go negative */

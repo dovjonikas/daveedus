@@ -20,7 +20,7 @@
 
 Daveedus is a workout tracker that runs in the browser. You add it to your home screen, it works offline, and all your data stays on the phone. There is no account and no server.
 
-Logging is made for the gym. Your numbers from last time are already filled in, so most sets take one tap. The app also handles progression from your history: double progression, a 4-week wave when a lift stalls, deload suggestions, lighter weights after a break, and trend lines that ignore normal day-to-day ups and downs. The reasoning and sources behind each rule are in [docs/RESEARCH-TRAINING.md](docs/RESEARCH-TRAINING.md).
+Logging is made for the gym. Your numbers from last time are already filled in, so most sets take one tap. The app also handles progression from your history: double progression, waves when a lift stalls (including a 5-4-3-1 top-set wave with back-off sets), deload suggestions, lighter weights after a break, and trend lines that ignore normal day-to-day ups and downs. The reasoning and sources behind each rule are in [docs/RESEARCH-TRAINING.md](docs/RESEARCH-TRAINING.md).
 
 <table>
   <tr>
@@ -53,6 +53,7 @@ After that it runs full screen, works offline and updates itself. On a new phone
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, machine starting weight, bodyweight exercises, dumbbell pairs, kg or lb.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.
+- Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps. A back-off you type yourself is left alone.
 - Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
 - A light haptic tick when you confirm a set (can be turned off in Settings). Notes stay folded behind a button until you need one.
 - Finished too early? The summary has a button to keep going.
@@ -62,7 +63,7 @@ After that it runs full screen, works offline and updates itself. On a new phone
 
 - Estimated 1RM trend for each lift, with a margin so normal session-to-session noise isn't read as a trend.
 - Tracked lifts with goals. A projected date is shown only when the trend is actually going up.
-- Stall detection, with an optional 4-week wave to get a lift moving again.
+- Stall detection, with an optional wave to get a lift moving again: the classic 5-4-3-6, or a 5-4-3-1 top-set wave where the week-4 single decides the next round (RPE 9 or easier moves it up, harder repeats it). A wave belongs to one workout, so the same lift in another workout keeps its own progression.
 - Deload suggestions based on performance and weeks of training, or a fixed reminder every 6, 7 or 8 weeks.
 - Lower suggested weights after a break, building back up over a few sessions.
 - Progress per workout and weekly sets per muscle.
@@ -76,7 +77,7 @@ After that it runs full screen, works offline and updates itself. On a new phone
 - Level ladders for bodyweight exercises, e.g. knee raise up to toes-to-bar.
 - Compare programs side by side.
 - Archive old programs and reorder the rest.
-- Share a program as a short code.
+- Share a program as a short code ([format](docs/SHARE-CODES.md)).
 
 ## Your data
 

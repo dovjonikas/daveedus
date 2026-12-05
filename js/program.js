@@ -262,7 +262,7 @@ function shareFolder(id){
   if(!f) return;
   const tpls = S.templates.filter(x=>x.folderId===id);
   const payload = { t:'folder', name:f.name, ...(f.free?{free:1}:{}),
-    tpls: tpls.map(d=>({ name:d.name, ex:d.ex.map(e=>{ lvlSyncBack(e); return { k:e.k, n:e.n||exName(e.k), s:e.s, r:e.r, ss:e.ss?1:0, m:(exInfo(e.k)||{}).m||0, alts:(e.alts||[]), pnote:e.pnote||'', ...(e.rt?{rt:e.rt}:{}), ...(e.x2?{x2:1}:{}), ...(e.base?{base:e.base}:{}), ...(e.dp?{dp:e.dp}:{}), ...(lvlsOf(e)?{ lvls:e.lvls.map(v=>({ k:v.k, n:v.n||exName(v.k), s:v.s, r:v.r, m:(exInfo(v.k)||{}).m||0 })), lvl:e.lvl||0 }:{}) }; }) })) };
+    tpls: tpls.map(d=>({ name:d.name, ex:d.ex.map(e=>slotShare(e)) })) };
   const code = encodeShare(payload);
   openModal(`<h3>${t('folderShare')}<button class="x" onclick="closeModal()">✕</button></h3>
     <div style="color:var(--dim);font-size:14px;margin:0 4px 10px">${t('folderShareHint')}</div>
@@ -372,6 +372,16 @@ function htmlTplEdit(){
         <span class="clbl wide">${t('dpLabel')}</span>
         ${dpSteps().map(v=>`<button class="rangetog ${Math.abs((e.dp||0)-v)<.01?'acc':''}" onclick="setTplDp('${d.id}',${i},${v})">+${fmtW(kg2u(v))}</button>`).join('')}
         <button class="rangetog ${e.dp?'':'acc'}" onclick="setTplDp('${d.id}',${i},0)">—</button>
+      </div>
+      <div class="ctlrow">
+        <span class="clbl wide">${t('boLabel')}</span>
+        ${[0.95,0.9,0.85,0.8].map(v=>`<button class="rangetog ${Math.abs((e.bo||0)-v)<.001?'acc':''}" onclick="setTplBo('${d.id}',${i},${v})">${Math.round(v*100)}%</button>`).join('')}
+        <button class="rangetog ${e.bo?'':'acc'}" onclick="setTplBo('${d.id}',${i},0)">—</button>
+      </div>
+      ${e.bo?`<div style="font-size:12px;color:var(--ghost);line-height:1.5;margin:2px 0 4px">${t('boHint',{p:Math.round(e.bo*100)})}</div>`:''}
+      <div class="ctlrow">
+        <span class="clbl wide">${t('waveMode')}</span>
+        ${(w=>`<button class="rangetog ${w?'acc':''}" onclick="openWaveModal('${esc(e.k)}','${d.id}','${e.id}')">${w ? esc(waveLabel(w)) : t('waveStart')}</button>`)(e.wave || S.waves[e.k])}
       </div>`}
       <div class="altsrow">
         <span class="clbl">${t('altLabel')}</span>
@@ -408,7 +418,7 @@ function dupTpl(id){
   const d = S.templates.find(x=>x.id===id);
   if(!d) return;
   const copy = { id:uid(), name:(d.name+' '+t('tplDupSuffix')).slice(0,60), folderId:d.folderId,
-    ex: d.ex.map(e=>({ id:uid(), k:e.k, s:e.s, r:e.r, ss:!!e.ss, alts:(e.alts||[]).slice(), pnote:e.pnote||'', ...(e.rt?{rt:e.rt}:{}), ...(e.x2?{x2:true}:{}), ...(e.base?{base:e.base}:{}), ...(e.dp?{dp:e.dp}:{}), ...(e.n?{n:e.n}:{}), ...(lvlsOf(e)?{ lvls:e.lvls.map(v=>Object.assign({},v)), lvl:e.lvl||0, lvlN:0 }:{}) })) };
+    ex: d.ex.map(e=>({ id:uid(), k:e.k, s:e.s, r:e.r, ss:!!e.ss, alts:(e.alts||[]).slice(), pnote:e.pnote||'', ...(e.rt?{rt:e.rt}:{}), ...(e.x2?{x2:true}:{}), ...(e.base?{base:e.base}:{}), ...(e.dp?{dp:e.dp}:{}), ...(e.bo?{bo:e.bo}:{}), ...(e.n?{n:e.n}:{}), ...(lvlsOf(e)?{ lvls:e.lvls.map(v=>Object.assign({},v)), lvl:e.lvl||0, lvlN:0 }:{}) })) };
   S.templates.splice(S.templates.indexOf(d)+1, 0, copy);
   save();
   openTpl(copy.id);
@@ -433,6 +443,28 @@ function setTplWd(id,wd){
   save(); render();
 }
 /* per-exercise double-progression step on the template (0 = off) */
+/* top set + back-offs on a slot: the share of the top set (0 = plain sets) */
+function setTplBo(id,i,v){
+  const d = S.templates.find(x=>x.id===id);
+  if(!d || !d.ex[i]) return;
+  if(v>0) d.ex[i].bo = Math.round(v*100)/100; else delete d.ex[i].bo;
+  save(); render();
+}
+/* a workout slot by its workout's id and its own */
+function slotById(tplId, teId){
+  const tpl = S.templates.find(x=>x.id===tplId);
+  return tpl ? (tpl.ex.find(e=>e.id===teId) || null) : null;
+}
+/* one slot as a share code carries it: its set-up, never its running state -
+   a shared wave arrives at week one */
+function slotShare(e){
+  lvlSyncBack(e);
+  const w = e.wave;
+  return { k:e.k, n:e.n||exName(e.k), s:e.s, r:e.r, ss:e.ss?1:0, m:(exInfo(e.k)||{}).m||0, alts:(e.alts||[]), pnote:e.pnote||'',
+    ...(e.rt?{rt:e.rt}:{}), ...(e.x2?{x2:1}:{}), ...(e.base?{base:e.base}:{}), ...(e.dp?{dp:e.dp}:{}), ...(e.bo?{bo:e.bo}:{}),
+    ...(w?{ wave:{ form:w.form==='5431'?'5431':'5436', base:w.base, step:w.step, ...(w.form==='5431'?{ inc:w.inc||w.step }:{}) } }:{}),
+    ...(lvlsOf(e)?{ lvls:e.lvls.map(v=>({ k:v.k, n:v.n||exName(v.k), s:v.s, r:v.r, m:(exInfo(v.k)||{}).m||0 })), lvl:e.lvl||0 }:{}) };
+}
 function setTplDp(id,i,v){
   const d = S.templates.find(x=>x.id===id);
   if(!d || !d.ex[i]) return;

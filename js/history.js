@@ -192,6 +192,7 @@ function continueWorkout(){
      advanced (or auto-ended) it - the snapshot was taken pre-advance */
   for(const snap of (S.lastActive.waved||[])){
     if(snap && snap.k && snap.prev) S.waves[snap.k] = snap.prev;
+    else if(snap && snap.te && snap.prev){ const te = slotById(snap.tpl, snap.te); if(te) te.wave = snap.prev; }
   }
   /* deload bookkeeping rolls back too - resuming must bring the DELOAD pass
      (banner, scaled ghosts, dl tagging) back exactly as it was */
@@ -226,8 +227,14 @@ function continueWorkout(){
 function resumeSnapshot(entry){
   const la = S.lastActive;
   const clone = v => JSON.parse(JSON.stringify(v));
-  const post = { waves:{}, dl:null, lvls:[] };
-  for(const snap of (la.waved||[])) if(snap && snap.k) post.waves[snap.k] = S.waves[snap.k] ? clone(S.waves[snap.k]) : null;
+  const post = { waves:{}, slotWaves:[], dl:null, lvls:[] };
+  for(const snap of (la.waved||[])){
+    if(snap && snap.k) post.waves[snap.k] = S.waves[snap.k] ? clone(S.waves[snap.k]) : null;
+    else if(snap && snap.te){
+      const te = slotById(snap.tpl, snap.te);
+      post.slotWaves.push({ tpl:snap.tpl, te:snap.te, wave: te && te.wave ? clone(te.wave) : null });
+    }
+  }
   const du = la.dl;
   if(du){
     const d = (du.ds && S.deloads.find(x=>x.s===du.ds)) || S.deloads[S.deloads.length-1];
@@ -248,6 +255,10 @@ function restoreResumed(){
   if(!S.history.some(h=>h.id===r.entry.id)) insertByDate(S.history, r.entry);
   const p = r.post || {};
   for(const k in (p.waves||{})){ if(p.waves[k]) S.waves[k] = p.waves[k]; else delete S.waves[k]; }
+  for(const q of (p.slotWaves||[])){
+    const te = slotById(q.tpl, q.te);
+    if(te){ if(q.wave) te.wave = q.wave; else delete te.wave; }
+  }
   if(p.dl){
     const d = S.deloads.find(x=>x.s===p.dl.ds);
     if(d){ d.e = p.dl.e; d.done = p.dl.done.slice(); }
@@ -500,6 +511,7 @@ function openPlates(xi){
       if(!s.done){
         w = parseNum(s.w); /* already in display unit */
         /* what the set suggests - deload and comeback scaled, like its placeholder */
+        if(isNaN(w)){ const pl = planFor(ex,i); if(pl && !isNaN(pl.w)) w = pl.w; } /* a back-off, the wave's week */
         if(isNaN(w)){ const g = ghostFor(ex,i); if(g) w = kg2u(sugW(ex, s.warm, ghostW(ex,g))); }
         if(isNaN(w) && ex.max && !s.warm){ const p = maxPlan(ex)[attemptNo(ex,i)]; if(p!=null) w = p; }
         break;

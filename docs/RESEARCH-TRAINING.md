@@ -391,6 +391,20 @@ did its job, and 3 rounds without one means stop and deload or change the lift
 (`waveVerdict()`). Because the direct evidence is thin, the app never starts a wave on
 its own.
 
+**The top-set wave (5-4-3-1) and back-off sets.** A second form puts the wave on one
+heavy TOP SET instead of every set: base × 5, + 1 step × 4, + 2 steps × 3, + 3 steps
+× 1. The other sets of the slot are back-offs at a fixed share of the top set (90 % by
+default, `te.bo`) for the same reps, so they follow whatever the top set turned out
+to be. The single in week 4 is the check: rated RPE 9 or easier (a rep or more left),
+the next round starts one round step heavier; harder, the round repeats at the same
+weights. The shape and the back-off share are folk again (top set plus back-offs is
+common coaching practice, not a tested protocol). The RPE check stands on firmer
+ground: lifters rate reps in reserve fairly accurately on heavy sets (Zourdos et al.
+2016), and RPE-guided loading did at least as well as fixed percentages in programs
+matched for sets and reps (Helms et al. 2018). Either form of wave belongs to one
+workout slot (`te.wave`): Upper A's bench can wave while Upper B's bench keeps its
+own double progression.
+
 ---
 
 ## 10. Deloads: planned versus earned
