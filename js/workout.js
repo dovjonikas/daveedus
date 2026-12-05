@@ -212,6 +212,7 @@ function openExMenu(xi){
       ${bw?'':item('', ACT_ICONS.plates, t('plates'), `openPlates(${xi})`)}
       ${item(ex.dropUi?'on':'', 'D+', t('dropTog'), `toggleDropUi(${xi})`)}
       ${isTimeEx(ex.k)?'':item(waveFor(ex)?'on':'', '∿', t('waveMode'), `openWaveFor(${xi})`)}
+      ${isTimeEx(ex.k)?'':item(boOf(ex)?'on':'', '↘', boOf(ex) ? t('boLabel')+' · '+Math.round(boOf(ex)*100)+'%' : t('boLabel'), `openBoFor(${xi})`)}
       ${isTimeEx(ex.k)?'':item('', ACT_ICONS.star, t('maxBtn'), `addMaxCard(${xi})`)}
       ${notLast?item(ex.ss?'on':'', ACT_ICONS.link, t('superset'), `toggleWoSS(${xi})`):''}
       ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `removeWorkoutEx(${xi})`)}
@@ -523,7 +524,7 @@ function liftWaving(k){
 function boOf(ex){
   if(!ex || ex.max) return 0;
   const te = tplEntryFor(ex);
-  return (te && te.bo) || 0;
+  return te ? (te.bo || 0) : (ex.bo || 0); /* a card added just for today keeps its own */
 }
 function topIdx(ex){ return ex.sets.findIndex(s=>!s.warm && !s.drop); }
 function boLoad(ex, topW, bo){
@@ -534,8 +535,8 @@ function boLoad(ex, topW, bo){
 /* what the PROGRAM says a set should be, before last time's numbers do -
    display unit, { w, r } (either may be NaN), null when there is no plan:
    a back-off follows the top set as it stands (typed, else its own plan or
-   suggestion); a wave sets the top set (with no back-offs, every working set)
-   to this week's prescription - never on a deload pass. */
+   suggestion); a wave sets the top set (the classic one with no back-offs:
+   every working set) to this week's prescription - never on a deload pass. */
 function planFor(ex, si){
   const s = ex.sets[si];
   if(!s || s.warm || s.drop || ex.max) return null;
@@ -545,7 +546,9 @@ function planFor(ex, si){
     return { w: isNaN(tv.w) ? NaN : boLoad(ex, tv.w, bo), r: tv.r };
   }
   const wv = woIsDeload() ? null : waveFor(ex);
-  if(wv && (si===top || !bo)){
+  /* the top-set wave plans the top set alone (never its weight on every set);
+     the classic wave without back-offs plans every working set */
+  if(wv && (si===top || (!bo && wv.form!=='5431'))){
     const wt = waveTarget(wv);
     return { w: kg2u(wt.w), r: wt.r };
   }
@@ -573,8 +576,8 @@ function refreshBoHints(xi){
     const pl = planFor(ex, i);
     if(!pl) return;
     const wi = document.getElementById('w-'+xi+'-'+i), ri = document.getElementById('r-'+xi+'-'+i);
-    if(wi && !isNaN(pl.w)) wi.placeholder = fmtW(pl.w);
-    if(ri && !isNaN(pl.r)) ri.placeholder = String(pl.r);
+    if(wi && !isNaN(pl.w)){ wi.placeholder = fmtW(pl.w); wi.classList.add('plan'); }
+    if(ri && !isNaN(pl.r)){ ri.placeholder = String(pl.r); ri.classList.add('plan'); }
   });
 }
 /* the single of a top-set wave is done and the next round waits on how hard it was */
@@ -590,6 +593,65 @@ function askRpe(ex, then){
   const ans = v => { ex.wrpe = v; save(); if(then) then(); };
   ask(t('waveRpeQ', { n:ex.name, w: isNaN(w) ? '' : fmtW(w)+' '+unitL() }), t('waveRpeYes'), ()=>ans(1),
     { alt:{ label:t('waveRpeNo'), fn:()=>ans(2) } });
+}
+/* ===== back-off from the workout card =====
+   The same slot field the editor sets (te.bo); a card added just for today
+   keeps it on itself. Switching it on mid-workout puts the open sets right
+   at once (boReset). */
+function openBoFor(xi){
+  const ex = S.active.exercises[xi];
+  if(!ex) return;
+  const cur = boOf(ex);
+  openModal(`<h3>${esc(ex.name)}<button class="x" onclick="closeModal()">✕</button></h3>
+    <div class="pvsub" style="margin-bottom:10px">${t('boLabel')}</div>
+    <div style="font-size:13px;color:var(--dim);line-height:1.5;margin:0 2px 14px">${t('boSheetHint')}</div>
+    ${cur ? '' : `<button class="btn primary" onclick="setBoFor(${xi},0.9)">${ACT_ICONS.check} ${t('boOn90')}</button>`}
+    <div class="ctlrow">
+      ${[0.95,0.9,0.85,0.8].map(v=>`<button class="rangetog ${Math.abs(cur-v)<.001?'acc':''}" onclick="setBoFor(${xi},${v})">${Math.round(v*100)}%</button>`).join('')}
+      <button class="rangetog ${cur?'':'acc'}" onclick="setBoFor(${xi},0)">${t('boOff')}</button>
+    </div>`);
+}
+function setBoFor(xi, v){
+  const ex = S.active.exercises[xi];
+  if(!ex) return;
+  const te = tplEntryFor(ex);
+  const host = te || ex;
+  if(v>0) host.bo = Math.round(v*100)/100; else delete host.bo;
+  closeModal();
+  save(); render();
+  if(te) scheduleCloudSync();
+  if(v>0) boReset(xi);
+}
+/* the open sets after the top set, put right for the back-offs: numbers the
+   app filled in itself (a wave or progression tap, s.auto) go, so the plan
+   shows; numbers typed by hand stay. Unmarked numbers equal to the top set's
+   could be either - those are asked about, once. */
+function boReset(xi){
+  const ex = S.active.exercises[xi];
+  const top = topIdx(ex);
+  if(top < 0) return;
+  const t0 = ex.sets[top];
+  const clear = s => { s.w = ''; s.r = ''; delete s.auto; };
+  const unsure = [];
+  let changed = false;
+  ex.sets.forEach((s,i)=>{
+    if(i<=top || s.done || s.warm || s.drop) return;
+    if(!String(s.w).trim() && !String(s.r).trim()) return;
+    if(s.auto){ clear(s); changed = true; return; }
+    if(String(s.w)===String(t0.w) && String(s.r)===String(t0.r)) unsure.push(i);
+  });
+  if(changed){ save(); render(); }
+  if(!unsure.length) return;
+  ask(t('boResetQ', { s: setNumsTxt(ex, unsure) }), t('boResetYes'), ()=>{
+    unsure.forEach(i=>clear(ex.sets[i]));
+    save(); render();
+  });
+}
+/* set numbers as the card shows them (work sets only): "2-4", "2, 4" */
+function setNumsTxt(ex, idxs){
+  const ns = idxs.map(i=>ex.sets.slice(0, i+1).filter(s=>!s.warm && !s.drop).length);
+  const run = ns.length > 1 && ns.every((n,j)=>!j || n===ns[j-1]+1);
+  return run ? ns[0]+'-'+ns[ns.length-1] : ns.join(', ');
 }
 /* the wave sheet from a workout card: the card's own slot */
 function openWaveFor(xi){
@@ -663,8 +725,9 @@ function applyWave(xi){
     if(s.done || s.warm || s.drop || (top>=0 && si!==top)) return;
     const pl = planFor(ex, si);
     if(!pl) return;
-    if(!s.w && !isNaN(pl.w)) s.w = fmtW(pl.w);
-    if(!s.r && !isNaN(pl.r)) s.r = String(pl.r);
+    /* s.auto: the app's numbers, not the lifter's - back-offs may replace them (boReset) */
+    if(!s.w && !isNaN(pl.w)){ s.w = fmtW(pl.w); s.auto = 1; }
+    if(!s.r && !isNaN(pl.r)){ s.r = String(pl.r); s.auto = 1; }
   });
   save(); render();
 }
@@ -792,6 +855,16 @@ function saveWave(k){
   delete S.stallSnooze[k];
   save(); closeModal(); render(); scheduleCloudSync();
   toast(t('waveOn'));
+  /* a new top-set wave on a slot of several sets: offer the back-offs, so the
+     sets after the top one follow it */
+  if(te && !prev && wv.form==='5431' && !te.bo && (te.s||0) >= 2){
+    ask(t('waveBoQ'), t('waveBoYes'), ()=>{
+      te.bo = 0.9;
+      save(); render(); scheduleCloudSync();
+      const xi = S.active ? S.active.exercises.findIndex(e=>e.teId===te.id && !e.adhoc) : -1;
+      if(xi >= 0) boReset(xi);
+    });
+  }
 }
 function stopWave(k){
   const ref = waveTargetRef(k);
@@ -827,7 +900,7 @@ function applyDp(xi){
     const w = g ? ghostW(ex,g) + ex.dp : carry;
     if(w==null) return;
     carry = w;
-    s.w = fmtW(kg2u(w));
+    s.w = fmtW(kg2u(w)); s.auto = 1;
   });
   save(); render();
 }
@@ -959,9 +1032,9 @@ function htmlWorkout(){
         <div class="${gcls}">
           <button class="setnum ${s.warm?'warm':''} ${s.drop?'dropn':''} ${s.fail?'failn':''}" onclick="toggleWarm(${xi},${si})">${label}</button>
           <div class="prev">${prevTxt}</div>
-          <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${wph}" value="${esc(s.w)}"
+          <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${wph}" value="${esc(s.w)}"${(pl && !isNaN(pl.w))?' class="plan"':''}
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'w',this.value)">
-          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${rph}" value="${esc(s.r)}"
+          <input type="text" inputmode="numeric" id="r-${xi}-${si}" placeholder="${rph}" value="${esc(s.r)}"${(pl && !isNaN(pl.r))?' class="plan"':''}
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'r',this.value)">
           <button class="checkbtn ${chkCls}${isCur?' cur':''}" onclick="${hapClick(`toggleSet(${xi},${si})`)}">${ACT_ICONS.check}${hapLabel(`toggleSet(${xi},${si})`)}</button>
           ${rowBtn}
@@ -1416,7 +1489,7 @@ function dismissRest(){
 }
 function onSetInput(xi,si,f,v){
   const ex = S.active.exercises[xi];
-  ex.sets[si][f]=v; saveSoon();
+  ex.sets[si][f]=v; delete ex.sets[si].auto; saveSoon(); /* typed by hand from now on */
   if(boOf(ex) && si===topIdx(ex)) refreshBoHints(xi); /* the back-offs follow the top set as it is typed */
 }
 /* the note field waits behind the note button (one empty field per card was a

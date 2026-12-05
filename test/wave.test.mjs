@@ -3,6 +3,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { makeApp } from './harness.mjs';
 
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -255,5 +256,88 @@ describe('the share-code format document', () => {
     const la = app.S.templates.find(x => x.folderId === f.id && x.name === 'Lower A').ex[0];
     assert.equal(la.k, 'deadlift');
     assert.equal(la.wave.step, 5);
+  });
+});
+
+describe('back-off from the workout card', () => {
+  /* Upper A bench with no back-off yet, on a wave, mid-workout */
+  const gym = form => {
+    const app = setup();
+    delete slotA(app).bo;
+    slotA(app).wave = { form: form || '5431', base: 100, step: 2.5, inc: 2.5, idx: 0, rounds: 0, startBest: 0, started: Date.now() };
+    app.startWorkout('tA');
+    vm.runInContext('openModal = h => { __modal = h; };', app);
+    return app;
+  };
+  const ws = app => app.S.active.exercises[0].sets.map(s => (s.w || '') + '/' + (s.r || '')).join(' ');
+  test('the card menu has Back-off next to Wave', () => {
+    const app = gym();
+    app.openExMenu(0);
+    const m = app.__modal;
+    assert.ok(m.includes('openBoFor(0)'), 'Back-off is there');
+    assert.ok(m.indexOf('openWaveFor(0)') < m.indexOf('openBoFor(0)'), 'right after Wave');
+  });
+  test('switching it on saves it to the workout slot, the same field the editor uses', () => {
+    const app = gym();
+    app.setBoFor(0, 0.9);
+    assert.equal(slotA(app).bo, 0.9);
+    assert.deepEqual(plain(app.planFor(app.S.active.exercises[0], 2)), { w: 90, r: 5 });
+  });
+  test('it puts the open sets right at once, even ones that took the wave numbers with a tap', () => {
+    const app = gym('5436');
+    app.applyWave(0);
+    assert.equal(ws(app), '100/5 100/5 100/5 100/5', 'the classic wave fills every set');
+    app.S.active.exercises[0].sets[3].w = '85'; app.onSetInput(0, 3, 'w', '85');   /* typed by hand */
+    app.setBoFor(0, 0.9);
+    assert.equal(ws(app), '100/5 / / 85/5', 'sets 2-3 now follow the top set; the hand-typed set stays');
+    assert.deepEqual(plain(app.planFor(app.S.active.exercises[0], 1)), { w: 90, r: 5 });
+  });
+  test('numbers it cannot tell apart from a tap: it asks once, and reset means reset', () => {
+    const app = gym('5436');
+    app.S.active.exercises[0].sets.forEach(s => { s.w = '100'; s.r = '5'; });   /* filled before the app marked its own */
+    app.__asks.length = 0;
+    app.__askAnswer = false;
+    app.setBoFor(0, 0.9);
+    assert.equal(app.__asks.length, 1, 'one question');
+    assert.ok(app.__asks[0].includes('2-4'), app.__asks[0]);
+    assert.equal(ws(app), '100/5 100/5 100/5 100/5', 'No keeps them');
+    app.__askAnswer = true;
+    app.setBoFor(0, 0.9);
+    assert.equal(ws(app), '100/5 / / /');
+  });
+  test('the 5-4-3-1 wave plans the top set only - never the top weight on every set', () => {
+    const app = gym('5431');
+    const ex = app.S.active.exercises[0];
+    assert.deepEqual(plain(app.planFor(ex, 0)), { w: 100, r: 5 });
+    assert.equal(app.planFor(ex, 1), null);
+    app.applyWave(0);
+    assert.equal(ws(app), '100/5 / / /');
+  });
+  test('the plan stands out: planned sets are marked, last time\'s numbers are not', () => {
+    const app = gym('5431');
+    app.setBoFor(0, 0.9);
+    const card = app.htmlWorkout().split('<div class="card')[1];
+    assert.match(card, /class="plan"[^>]*id="w-0-0"|id="w-0-0"[^>]*class="plan"/, 'the wave top set');
+    assert.match(card, /id="w-0-2" placeholder="90"[^>]*class="plan"|class="plan"[^>]*id="w-0-2"/, 'a back-off');
+  });
+  test('starting a 5-4-3-1 wave on a lift with several sets offers back-off at 90 %', () => {
+    const app = setup();
+    delete slotA(app).bo;
+    app.startWorkout('tA');
+    app.__asks.length = 0;
+    app.openWaveFor(0);
+    typeBase(app, 100);
+    app.saveWave();
+    assert.ok(app.__asks.some(q => q.includes('90')), 'asked');
+    assert.equal(slotA(app).bo, 0.9, 'yes switches it on');
+  });
+  test('no question when back-off is already on, or for the classic wave', () => {
+    const app = setup();
+    app.startWorkout('tA');
+    app.__asks.length = 0;
+    app.openWaveFor(0);
+    typeBase(app, 100);
+    app.saveWave();
+    assert.equal(app.__asks.length, 0);
   });
 });

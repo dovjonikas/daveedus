@@ -53,7 +53,7 @@ After that it runs full screen, works offline and updates itself. On a new phone
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, machine starting weight, bodyweight exercises, dumbbell pairs, kg or lb.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.
-- Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps. A back-off you type yourself is left alone.
+- Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps, in the plan colour. Switch it on from the exercise menu mid-workout or in the editor. A back-off you type yourself is left alone.
 - Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
 - A light haptic tick when you confirm a set (can be turned off in Settings). Notes stay folded behind a button until you need one.
 - Finished too early? The summary has a button to keep going.

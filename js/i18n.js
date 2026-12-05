@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.33.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.34.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -225,6 +225,9 @@ const T = {
   waveRpeQ:'{n}, the single at {w}: was it RPE 9 or easier?', waveRpeYes:'Yes, 9 or easier', waveRpeNo:'No, harder',
   waveRepeat:'{n}: same weights again next round',
   boLabel:'Back-off', boHint:'Set 1 is the top set. The rest follow it at {p}% with the same reps.',
+  boSheetHint:'Set 1 is the top set. The other sets follow it at the share you pick, with the same reps. Saved to this workout.',
+  boOn90:'Back-off at 90 %', boOff:'Off', boResetQ:'Reset sets {s} to the back-off?', boResetYes:'Yes, reset',
+  waveBoQ:'Turn on back-off sets at 90 %? Set 1 carries the wave and the other sets follow it.', waveBoYes:'Yes, 90 %',
   waveEndHint:'The wave ends by itself: a new est. 1RM best during a round means it did its job; 3 rounds without one means it is time to deload or change the approach.',
   waveRecFrom:'Suggested start: {w} · about 86% of your recent best est. 1RM - a five with a rep or two in reserve.',
   waveWin:'{n}: wave done - new best set. Back to normal progression.',

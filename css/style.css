@@ -565,6 +565,8 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
   border-radius:9px; min-height:42px; font-family:var(--display); font-size:17px; font-weight:650; text-align:center;
   font-variant-numeric:tabular-nums; -webkit-appearance:none; appearance:none;}
 .setgrid input::placeholder{color:var(--ghost); font-weight:500;}
+/* the program's numbers (a wave week, a back-off) read as the plan, not as a faint memory */
+.setgrid input.plan::placeholder{color:var(--accent-soft); font-weight:800; opacity:1;}
 .setgrid input:focus{outline:none; box-shadow:0 0 0 2px var(--accent);}
 .setrow-wrap.done .setgrid input{background:transparent;}
 /* the haptic switch (hapLabel): a label over the whole button takes the real
