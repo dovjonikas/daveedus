@@ -74,3 +74,43 @@ describe('first launch on a new phone', () => {
     assert.ok(app.__modal.includes('renderOb()'), 'and a way back to the tour');
   });
 });
+
+describe('the bottom bar stays on the edge', () => {
+  /* iOS 26 can leave the visual viewport scrolled after the keyboard closes:
+     bars fixed to the bottom then float until the next tab switch */
+  const phone = (vv, focused) => {
+    const app = makeApp();
+    app.__css = {};
+    app.document.documentElement.style.setProperty = (k, v) => { app.__css[k] = v; };
+    app.visualViewport = vv;
+    app.innerHeight = 874;
+    app.document.activeElement = focused ? { tagName: 'INPUT' } : { tagName: 'BODY' };
+    return app;
+  };
+  test('a viewport left scrolled after the keyboard puts the bars back down by exactly that much', () => {
+    const app = phone({ offsetTop: 28, height: 874, scale: 1 });
+    assert.equal(app.settleBars(), 28);
+    assert.equal(app.__css['--vvlift'], '28px');
+  });
+  test('nothing moves when the viewport is where it belongs', () => {
+    const app = phone({ offsetTop: 0, height: 874, scale: 1 });
+    assert.equal(app.settleBars(), 0);
+    assert.equal(app.__css['--vvlift'], '0px');
+  });
+  test('while typing the bars stay behind the keyboard', () => {
+    const app = phone({ offsetTop: 0, height: 540, scale: 1 }, true);
+    assert.equal(app.settleBars(), 0);
+  });
+  test('a browser without a visual viewport is left alone', () => {
+    const app = phone(undefined);
+    assert.equal(app.settleBars(), 0);
+  });
+  test('the tab bar, the toasts and the sheets all follow the correction', () => {
+    const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+    for (const sel of ['#tabbar{', '#toast{', '#undo{', '#modal{']) {
+      const i = css.indexOf(sel);
+      const rule = css.slice(i, css.indexOf('}', i));
+      assert.ok(rule.includes('--vvlift'), sel + ' reads --vvlift');
+    }
+  });
+});
