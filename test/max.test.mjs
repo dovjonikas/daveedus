@@ -149,7 +149,7 @@ describe('a max test on the deload day', () => {
     const { app } = run();
     doWarmups(app);
     const a1 = attempt(app, true);
-    assert.equal(a1.w, '130'); assert.equal(a1.r, '1'); assert.equal(a1.cls, 'none');
+    assert.equal(a1.w, '130'); assert.equal(a1.r, '1'); assert.equal(a1.cls, undefined, 'no colour verdict on any set');
     assert.ok(a1.at > 0);
     const a3 = (attempt(app, true), attempt(app, false));
     assert.equal(a3.w, '142.5'); assert.equal(a3.r, '0'); assert.equal(a3.fail, true);

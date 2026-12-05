@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.34.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.35.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -59,7 +59,7 @@ const T = {
   histEditTitle:'Edit workout',
   tplDup:'Duplicate', tplDupSuffix:'(copy)',
   woSec:'sec',
-  sumTitle:'Workout saved', sumDur:'Duration', sumVol:'Volume', sumSets:'Sets',
+  sumTitle:'Workout done', sumDur:'Duration', sumVol:'Volume', sumSets:'Sets', sumTop:'Top sets',
   sumPRs:'New records', sumOk:'Done',
   recTitle:'Records', rec1RM:'est. 1RM', recBestSet:'Best set', recTime:'Longest',
   bakRemind:"Backup code hasn't been copied in a while.",
@@ -239,7 +239,7 @@ const T = {
   waveNextRound:'{n}: new wave round, base {w}',
   obwT:'Day one', obwB:'Today you decided to level up. From here on every set you log is evidence of the new you. Welcome aboard.',
   ob1T:'It remembers last time', ob1B:'The grey numbers are your previous session. Doing it again? Just tap the check - nothing to type.',
-  ob2T:'Went heavier? Type it in', ob2B:'Only the change needs typing. Green check - you beat last time. Red - not this time.',
+  ob2T:'Went heavier? Type it in', ob2B:'Only the change needs typing. Tap the check and the set is done.',
   ob4T:'Bench taken? Swap it', ob4B:'Every exercise keeps alternatives in the ⋯ menu: one tap swaps in the next option, no waiting around. Each variant tracks its own progress.',
   ob5T:'Warmup in one tap', ob5B:'Tap W and a warmup ramp builds itself from your working weight. Warmups stay out of your records.',
   ob6T:'Pin it, star it', ob6B:'Pinned programs sit on your home screen. The star marks your MAIN program - TODAY, the week counter and deloads follow only the starred one.',

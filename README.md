@@ -49,7 +49,8 @@ After that it runs full screen, works offline and updates itself. On a new phone
 ### Logging
 
 - Last session's weights and reps are prefilled. Tap to confirm a set and the rest timer starts. On a new lift you type the first set and the next ones offer the same.
-- A set turns green or red by comparing the whole session so far with last time, not one set against another.
+- A ticked set turns green, the same way every time. There is no red: an off day is ordinary, and progress shows in the records and trend lines instead.
+- The finish sheet is the same every time: what you did, each lift's top set, and any new record.
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, machine starting weight, bodyweight exercises, dumbbell pairs, kg or lb.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.

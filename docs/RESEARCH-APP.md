@@ -76,11 +76,15 @@ inference from the general finding: repeated negative feedback about competence 
 demotivating, and a tracker that makes ordinary variation look like failure is
 delivering exactly that several times a week.
 
-**What this means for Daveedus.** The colour of a set was redesigned around this
-(`setVerdict()`): a set is judged against the whole session so far, on either total
-work or best strength, never one set against one set, because set-against-set turned
-the right behaviour (a heavier first set, then a shorter second one) red. A lighter
-week in the weekly sets view is neutral, not red, because it is usually the plan.
+**What this means for Daveedus.** A done set has one colour, every time. Earlier
+versions judged each set against last time (at first set against set, later the whole
+session so far against the same point last time), and even the gentler version still
+showed red on an ordinary off day: a lifter who is tired, cutting or simply having a
+worse session got told so after every set. The judgement is gone; progress is read
+where noise averages out, in records, the trend lines with their dead band and the
+weekly views. A lighter week in the weekly sets view is neutral, not red, because it
+is usually the plan. The finish sheet reports what was done (each lift and its top
+set) and any record, never a comparison.
 There are no points, badges or streaks (see section 4), and the one "reward" the
 finish screen offers on a day without a record is a true statement about the
 lifter's own history ("best hollow hold in 9 weeks", `masteryFact()`), which is
@@ -151,7 +155,7 @@ that are his (well-informed) coaching judgement.
 | Weekly sets per muscle as the main lever, around 10 to 20 | Strong (training doc s.2) | Weekly sets view with the band |
 | Most sets 1 to 3 reps short of failure, isolation closer | Strong (s.3) | Exercise notes on the card, no per-set field |
 | Each muscle about twice a week | Strong that it does not matter for size when volume is equated; helps strength (s.4) | Seeded 4-day upper/lower rotation |
-| Small, measurable progression: add reps, then weight | Moderate (s.1) | Double progression, ladders, session verdict |
+| Small, measurable progression: add reps, then weight | Moderate (s.1) | Double progression, ladders |
 | Substitute exercises without breaking the plan | Practice | Alternatives per slot, one-tap swap, own history per variant |
 | Track sets, reps, weight (and effort) | Practice | Sets, reps, weight; effort as a note and an F flag |
 | Deload every 4 to 8 weeks or when performance says so | Moderate, contested (s.10) | Manual deload cycle plus a passive advisor |

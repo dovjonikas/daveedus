@@ -36,7 +36,7 @@ function ghostW(ex, g){
   const d = ((ex.last && ex.last.mb) || 0) - (ex.base || 0);
   return d ? Math.max(0, g.weight + d) : g.weight;
 }
-function newSet(extra){ return Object.assign({ w:'', r:'', warm:false, drop:false, fail:false, done:false, cls:'' }, extra||{}); }
+function newSet(extra){ return Object.assign({ w:'', r:'', warm:false, drop:false, fail:false, done:false }, extra||{}); }
 /* where a template slot sits among the slots of the same lift, and whether its
    ladder rungs share this lift (then only the rung label tells them apart) */
 function slotOf(k, tplId, teId){
@@ -904,48 +904,7 @@ function applyDp(xi){
   });
   save(); render();
 }
-/* The colour of a finished set: everything done THROUGH this set against the
-   previous session through the same set - never one set against one set.
-   Set-against-set punished the right behaviour: a heavier first set almost
-   guarantees a lighter second one, and that second set went red although the
-   lifter had just got stronger.
-   Two things are tallied on the way to this set, and beating last time on
-   EITHER is a win: total work (load times reps, summed) and best strength shown
-   (the top e1RM so far). 105x5 then 105x4 is less tonnage than 100x5 twice but
-   a clearly stronger top set, so it stays green; 100x5 then 100x4 against two
-   sets of 100x5 is less work at the same strength, and that is honestly red.
-   Load is TOTAL - added weight plus body weight plus machine base - so a heavier
-   sled or a heavier lifter compare on one scale. Time-based sets tally seconds
-   (total held, longest single hold). Returns win / even / loss, or none when
-   last time simply had no set this far. */
-function setVerdict(ex, si, wkg, reps){
-  const prev = ex.last ? ex.last.sets.filter(s=>!s.warm && !s.drop) : null;
-  if(!prev || !prev.length) return 'none';
-  const tm = isTimeEx(ex.k), bw = isBwEx(ex.k);
-  const todayAdd = (bw ? (ex.bw||0) : 0) + (ex.base||0);
-  const prevAdd  = (bw ? (ex.last.bw||0) : 0) + (ex.last.mb||0);
-  /* one set's contribution: [work, strength] */
-  const tally = (kg, r, add) => tm ? [r, r] : [(kg+add)*r, e1rmOf(kg+add, r)];
-  let work = 0, best = 0, wi = -1;
-  for(let i=0; i<=si; i++){
-    const x = ex.sets[i];
-    if(x.warm || x.drop) continue;
-    wi++;
-    const [w, b] = i===si ? tally(wkg, reps, todayAdd)
-                          : tally(u2kg(parseNum(x.w))||0, parseNum(x.r)||0, todayAdd);
-    work += w; best = Math.max(best, b);
-  }
-  if(wi >= prev.length) return 'none';
-  let refWork = 0, refBest = 0;
-  for(let i=0; i<=wi; i++){
-    const [w, b] = tally(prev[i].weight, prev[i].reps, prevAdd);
-    refWork += w; refBest = Math.max(refBest, b);
-  }
-  const eps = 1e-6;
-  if(work > refWork+eps || best > refBest+eps) return 'win';
-  if(work < refWork-eps || best < refBest-eps) return 'loss';
-  return 'even';
-}
+
 function htmlWorkout(){
   if(!S.active){ V.screen='home'; return htmlHome(); }
   const dl = woIsDeload();
@@ -1009,7 +968,7 @@ function htmlWorkout(){
       const prevTxt = g ? approx + ghostText({ weight:ghostW(ex,g), reps:g.reps }, tm, bw) : '—';
       if(!s.warm && !s.drop) workNum++;
       const label = s.warm ? 'W' : s.drop ? 'D' : s.fail ? 'F' : String(workNum);
-      const chkCls = (s.done ? (s.cls==='loss' ? 'loss' : 'done') : '')
+      const chkCls = (s.done ? 'done' : '')
                    + (V.lastDone===xi+'-'+si ? ' pop' : '');
       const restHere = S.active.rest && S.active.rest.key===xi+'-'+si && s.done;
       /* D+ hidden by default (small target, easy to fat-finger) - the exercise menu
@@ -1028,7 +987,7 @@ function htmlWorkout(){
       /* the rest bar is a SIBLING of the row, not a child - otherwise the done
          row's green background stretches around the timer and the row looks
          inflated. It still anchors visually right under the set it follows. */
-      return `<div class="setrow-wrap ${s.done?'done':''} ${s.drop?'droprow':''} ${isLocked?'locked':''}">
+      return `<div class="setrow-wrap ${s.done?'done':''}${V.lastDone===xi+'-'+si?' justdone':''} ${s.drop?'droprow':''} ${isLocked?'locked':''}">
         <div class="${gcls}">
           <button class="setnum ${s.warm?'warm':''} ${s.drop?'dropn':''} ${s.fail?'failn':''}" onclick="toggleWarm(${xi},${si})">${label}</button>
           <div class="prev">${prevTxt}</div>
@@ -1394,7 +1353,7 @@ function markAttempt(xi, si, made){
   if(s.done){
     if(!s.fail === made){
       if(ex.sets.slice(si+1).some(x=>x.done)) return;
-      s.done = false; s.cls = ''; s.fail = false; s.r = ''; delete s.at;
+      s.done = false; s.fail = false; s.r = ''; delete s.at;
       updateExDone(ex);
     }else{
       s.fail = !made; s.r = made ? '1' : '0';
@@ -1760,7 +1719,7 @@ function toggleSet(xi,si){
   if(s.done){
     /* sets are completed in order - only the last completed set can be un-done */
     if(ex.sets.slice(si+1).some(x=>x.done)) return;
-    s.done=false; s.cls='';
+    s.done=false;
     if(si===topIdx(ex)) delete ex.wrpe; /* the single is undone: its answer goes with it */
     updateExDone(ex); save(); render(); return;
   }
@@ -1768,7 +1727,6 @@ function toggleSet(xi,si){
   if(ex.sets.findIndex(x=>!x.done) !== si) return;
   const g = ghostFor(ex,si);                 /* g.weight is kg */
   const tm = isTimeEx(ex.k), bw = isBwEx(ex.k);
-  const dl = woIsDeload();
   const att = !!ex.max && !s.warm;           /* a max attempt: one rep made, or none (markAttempt) */
   let w = parseNum(s.w), r = parseNum(s.r);  /* w is in the display unit */
   /* the program's plan first (a back-off off the top set, the wave's week), then last time */
@@ -1784,11 +1742,10 @@ function toggleSet(xi,si){
   if(isNaN(w) && (tm || bw)) w = 0;          /* weight optional for time & bodyweight */
   if(isNaN(w) || isNaN(r) || Math.abs(w)>2000 || r<(att?0:1) || r>5000){ toast(t('woEmptyVals')); return; }
   if(!bw && w<0){ toast(t('woEmptyVals')); return; } /* only assisted bodyweight may be negative */
-  const wkg = u2kg(w);
+  /* done is done: one colour every time, no verdict against last time - an
+     off day is ordinary variation, and progress shows in records and trends */
   s.w = fmtW(w); s.r = String(Math.round(r)); s.done = true;
   haptic();
-  /* no win/loss judgment on warmups, drops, a deload pass or a max attempt */
-  s.cls = (s.warm || s.drop || dl || ex.max) ? 'none' : setVerdict(ex, si, wkg, r);
   if(att) s.at = Date.now();                 /* the attempt's own clock time, for the record */
   updateExDone(ex);
   /* out-of-order training: on an exercise's first set it floats (with its whole
@@ -2055,25 +2012,56 @@ function finishWorkout(asked){
   save();
   scheduleCloudSync();
   go('home');
-  showSummary(dur, vol, exercises.reduce((a,e)=>a+e.sets.length,0), prs, fact);
+  showSummary(dur, vol, exercises.reduce((a,e)=>a+e.sets.length,0), prs, fact, entry);
   if(ended.length) toast(t(ended[0].verdict==='win'?'waveWin':'waveFlat', {n:exName(ended[0].k)}));
   else if(wrapped.length) toast(t('waveNextRound',{n:exName(wrapped[0].k), w:wu(wrapped[0].base,true)}));
   else if(repeated.length) toast(t('waveRepeat',{n:exName(repeated[0].k), w:wu(repeated[0].base,true)}));
   else if(lvlUps.length) toast(t('lvlUpToast',{n:lvlUps[0]}));
 }
-function showSummary(dur, vol, setsDone, prs, fact){
+/* the finish sheet's list: each lift once, how many sets, and its top set -
+   what was done, never whether it beat last time */
+function sumLines(entry){
+  const out = [];
+  for(const e of (entry ? entry.exercises : [])){
+    const work = e.sets.filter(s=>!s.warm && !s.drop && s.reps>0);
+    if(!work.length) continue;
+    const tm = isTimeEx(e.k), mul = e.x2 ? 2 : 1;
+    const add = (isBwEx(e.k) ? (e.bw||0) : 0) + (e.mb||0);
+    let top = work[0], best = -Infinity;
+    for(const s of work){
+      const v = tm ? s.reps : e1rmOf(s.weight*mul + add, s.reps);
+      if(v > best){ best = v; top = s; }
+    }
+    out.push({ name:e.name, max:!!e.max, sets:e.sets.filter(s=>!s.warm).length, top:fmtSet(top, e.k, e.mb) });
+  }
+  return out;
+}
+/* The finish sheet: the same every time, whatever the day was - a check that
+   draws itself, the session's numbers, each lift with its top set, then any
+   new record and the true fact of the day. Confetti stays for records. */
+function showSummary(dur, vol, setsDone, prs, fact, entry){
   const prHtml = prs.length ? `<h2 class="sec" style="margin-top:14px">${t('sumPRs')}</h2>` +
     prs.map(p=>`<div class="card" style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px">
       <span style="flex:1;font-weight:700">${esc(p.name)}</span>
       <span style="font-weight:800;color:var(--accent-soft);font-size:18px">${p.txt}</span></div>`).join('') : '';
   const factHtml = fact ? `<div class="mfact">${ACT_ICONS.star}<span>${esc(fact)}</span></div>` : '';
-  openModal(`<h3>${t('sumTitle')}<button class="x" onclick="closeModal()">✕</button></h3>
+  const lines = sumLines(entry);
+  const listHtml = lines.length ? `<div class="card sumlist">
+      <div class="sumhd">${t('sumTop')}</div>` +
+    lines.map(x=>`<div class="sumrow"><span class="sn">${esc(x.name)}${x.max?` <span class="maxchip">${t('maxBadge')}</span>`:''}</span>
+      <span class="sv">${x.top}</span><span class="sc">${x.sets} ${t('histSets')}</span></div>`).join('') + `</div>` : '';
+  openModal(`<div class="sumhero">
+      <button class="x" onclick="closeModal()" aria-label="close">✕</button>
+      <svg class="sumring" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7 7 15-16"/></svg>
+      <div class="sumt">${t('sumTitle')}</div>
+      <div class="sums">${entry ? esc(entry.name)+' · ' : ''}${fmtDate(new Date().toISOString())}</div>
+    </div>
     <div class="statrow">
       <div class="stat"><div class="v">${fmtTime(dur)}</div><div class="l">${t('sumDur')}</div></div>
       <div class="stat"><div class="v">${Math.round(kg2u(vol))}</div><div class="l">${t('sumVol')}, ${unitL()}</div></div>
       <div class="stat"><div class="v">${setsDone}</div><div class="l">${t('sumSets')}</div></div>
     </div>
-    ${prHtml}${factHtml}
+    ${listHtml}${prHtml}${factHtml}
     <button class="btn primary" style="margin-top:14px" onclick="closeModal()">${t('sumOk')}</button>
     ${S.lastActive ? `<button class="btn ghostbtn" style="margin-top:8px" onclick="closeModal();continueWorkout()">${t('homeContinue')}</button>` : ''}`);
   haptic();

@@ -583,8 +583,11 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
   display:flex; align-items:center; justify-content:center;}
 .checkbtn svg{width:17px; height:17px;}
 .setgrid.hdr svg{width:12px; height:12px; opacity:.8; vertical-align:-2px;}
-.checkbtn.done{background:var(--green); color:#fff;}
-.checkbtn.loss{background:var(--red); color:#fff;}
+/* a done set: one strong colour, every time - no verdict against last time */
+.checkbtn.done{background:var(--green); color:#fff; box-shadow:0 3px 10px -4px var(--green);}
+.checkbtn.done svg{stroke-width:2.6;}
+.setrow-wrap.justdone{animation:row-done .55s ease-out;}
+@keyframes row-done{0%{background:color-mix(in srgb, var(--green) 32%, transparent);} 100%{background:var(--green-bg);}}
 /* the current set to complete - inviting; later sets wait their turn (dimmed) */
 .checkbtn.cur{background:var(--accent-bg); color:var(--accent-soft); box-shadow:inset 0 0 0 1.5px var(--accent-soft);}
 .setrow-wrap.locked{opacity:.42;}
@@ -711,6 +714,31 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .mfact{display:flex; align-items:center; gap:9px; background:var(--accent-bg); color:var(--accent-soft);
   border-radius:12px; padding:11px 14px; margin-top:14px; font-weight:650; font-size:14px;}
 .mfact svg{width:16px; height:16px; flex:none;}
+/* the finish sheet: a check that draws itself, then the numbers */
+.sumhero{position:relative; text-align:center; padding:4px 0 16px;}
+.sumhero .x{position:absolute; right:0; top:0; background:var(--input); border:none;
+  color:var(--dim); width:34px; height:34px; border-radius:50%; font-size:14px;}
+.sumring{display:block; width:68px; height:68px; margin:6px auto 12px;}
+.sumring circle{fill:var(--green-bg); stroke:var(--green); stroke-width:3;
+  stroke-dasharray:145; stroke-dashoffset:145; transform:rotate(-90deg); transform-origin:center;
+  animation:sum-ring .6s ease-out forwards;}
+.sumring path{fill:none; stroke:var(--green); stroke-width:4.2; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:40; stroke-dashoffset:40; animation:sum-check .35s .45s ease-out forwards;}
+@keyframes sum-ring{to{stroke-dashoffset:0;}}
+@keyframes sum-check{to{stroke-dashoffset:0;}}
+.sumt{font-family:var(--display); font-size:25px; font-weight:800; letter-spacing:-.4px;}
+.sums{color:var(--dim); font-size:13px; margin-top:4px;}
+.sumlist{margin-top:14px; padding:12px 16px 6px;}
+.sumhd{font-size:12px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:var(--dim); margin-bottom:4px;}
+.sumrow{display:flex; align-items:baseline; gap:10px; padding:9px 0; border-top:1px solid var(--line);}
+.sumhd + .sumrow{border-top:none;}
+.sumrow .sn{flex:1; min-width:0; font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.sumrow .sv{font-family:var(--display); font-weight:800; font-size:16px; font-variant-numeric:tabular-nums;}
+.sumrow .sc{flex:none; min-width:46px; text-align:right; color:var(--dim); font-size:12px;}
+@media (prefers-reduced-motion: reduce){
+  .sumring circle, .sumring path{animation:none; stroke-dashoffset:0;}
+  .setrow-wrap.justdone{animation:none;}
+}
 /* superset connector between linked exercise cards */
 .ssline{display:flex; align-items:center; justify-content:center; gap:6px;
   color:var(--accent-soft); font-size:11px; font-weight:800; letter-spacing:.6px;
