@@ -76,41 +76,30 @@ describe('first launch on a new phone', () => {
 });
 
 describe('the bottom bar stays on the edge', () => {
-  /* iOS 26 can leave the visual viewport scrolled after the keyboard closes:
-     bars fixed to the bottom then float until the next tab switch */
-  const phone = (vv, focused) => {
-    const app = makeApp();
-    app.__css = {};
-    app.document.documentElement.style.setProperty = (k, v) => { app.__css[k] = v; };
-    app.visualViewport = vv;
-    app.innerHeight = 874;
-    app.document.activeElement = focused ? { tagName: 'INPUT' } : { tagName: 'BODY' };
-    return app;
-  };
-  test('a viewport left scrolled after the keyboard puts the bars back down by exactly that much', () => {
-    const app = phone({ offsetTop: 28, height: 874, scale: 1 });
-    assert.equal(app.settleBars(), 28);
-    assert.equal(app.__css['--vvlift'], '28px');
+  /* iOS 26 home-screen app (WebKit bug 301108): edge to edge under the
+     translucent status bar, a launch can size the viewport short by the status
+     bar's height, and everything fixed to the bottom floats that much above
+     the edge - until a page taller than the screen (Exercises) makes iOS give
+     the full height back. So the page is never shorter than the screen. */
+  const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const ruleOf = sel => { const i = css.indexOf(sel); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+  test('the installed app\'s page is at least as tall as the screen', () => {
+    const m = css.match(/@media \(display-mode: standalone\)\{([\s\S]*?)\n\}/);
+    assert.ok(m, 'a rule for the home-screen app only');
+    /* min(): exactly the screen when the viewport is right (no extra scroll),
+       and nothing added under an opaque status bar (top inset 0) */
+    assert.match(m[1], /html\{min-height:min\(100lvh, calc\(100% \+ env\(safe-area-inset-top\)\)\);\}/);
   });
-  test('nothing moves when the viewport is where it belongs', () => {
-    const app = phone({ offsetTop: 0, height: 874, scale: 1 });
-    assert.equal(app.settleBars(), 0);
-    assert.equal(app.__css['--vvlift'], '0px');
+  test('the case the rule is for: edge to edge under a translucent status bar', () => {
+    assert.match(page, /viewport-fit=cover/);
+    assert.match(page, /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
   });
-  test('while typing the bars stay behind the keyboard', () => {
-    const app = phone({ offsetTop: 0, height: 540, scale: 1 }, true);
-    assert.equal(app.settleBars(), 0);
-  });
-  test('a browser without a visual viewport is left alone', () => {
-    const app = phone(undefined);
-    assert.equal(app.settleBars(), 0);
-  });
-  test('the tab bar, the toasts and the sheets all follow the correction', () => {
-    const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
-    for (const sel of ['#tabbar{', '#toast{', '#undo{', '#modal{']) {
-      const i = css.indexOf(sel);
-      const rule = css.slice(i, css.indexOf('}', i));
-      assert.ok(rule.includes('--vvlift'), sel + ' reads --vvlift');
-    }
+  test('the bars hang from the real bottom edge, never moved by script', () => {
+    /* WebKit draws nothing fixed below the short edge, so moving the bars
+       down cannot help - the viewport itself has to be right */
+    assert.match(ruleOf('#tabbar{'), /bottom:max\(10px, calc\(env\(safe-area-inset-bottom\) - 10px\)\);/);
+    assert.match(ruleOf('#modal{'), /position:fixed; inset:0; z-index/);
+    for (const sel of ['#tabbar{', '#toast{', '#undo{', '#modal{']) assert.doesNotMatch(ruleOf(sel), /bottom:[^;]*var\(/, sel + ' has no script-set offset');
   });
 });

@@ -75,28 +75,6 @@ window.addEventListener('storage', e=>{
   render();
 });
 
-/* iOS 26: bars fixed to the bottom can stay lifted after the keyboard closes
-   (see vvLift). Re-measure whenever the viewport settles, focus leaves a
-   field, the page scrolls to a stop or the app comes back to the front. A
-   same-place scroll first, because that alone often makes WebKit lay the
-   fixed layers out again; whatever offset is left is corrected by measure. */
-(()=>{
-  let tmr = 0;
-  const later = ms => {
-    clearTimeout(tmr);
-    tmr = setTimeout(()=>{
-      if(vvLift()) window.scrollTo(window.scrollX, window.scrollY);
-      requestAnimationFrame(()=>settleBars());
-    }, ms);
-  };
-  const vv = window.visualViewport;
-  if(vv){ vv.addEventListener('resize', ()=>later(150)); vv.addEventListener('scroll', ()=>later(150)); }
-  window.addEventListener('scroll', ()=>later(200), { passive:true });
-  document.addEventListener('focusout', ()=>later(350));
-  window.addEventListener('pageshow', ()=>later(60));
-  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') later(60); });
-})();
-
 /* ======================= boot ======================= */
 document.addEventListener('DOMContentLoaded', async ()=>{
   applyTheme();

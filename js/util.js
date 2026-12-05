@@ -137,25 +137,6 @@ function undoToast(msg, restore, over){
   clearTimeout(undoToast._t);
   undoToast._t = setTimeout(hide, 5000);
 }
-/* iOS 26 can leave the visual viewport scrolled after the keyboard closes
-   (visualViewport.offsetTop stays above 0 - a WebKit bug, fixed in 26.1 for
-   some layouts, not all). Everything fixed to the bottom then floats up by
-   that much until the next tab switch. How far: */
-function vvLift(vv){
-  vv = vv || window.visualViewport;
-  if(!vv || Math.abs((vv.scale||1) - 1) > 0.01) return 0;
-  const a = document.activeElement;
-  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return 0; /* typing: the bars belong behind the keyboard */
-  const lift = vv.offsetTop + vv.height - window.innerHeight;
-  return lift > 0.5 ? Math.round(lift) : 0;
-}
-/* put the bottom bars back on the edge (the tab bar, toasts and sheets read
-   --vvlift); returns the correction in px, 0 when nothing floats */
-function settleBars(vv){
-  const lift = vvLift(vv);
-  document.documentElement.style.setProperty('--vvlift', lift+'px');
-  return lift;
-}
 function copyText(txt){
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=>toast(t('copied')), ()=>copyFallback(txt));
