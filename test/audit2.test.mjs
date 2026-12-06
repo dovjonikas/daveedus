@@ -455,7 +455,7 @@ describe('the live workout, set by set', () => {
     const app = fresh();
     app.S.unit = 'lb';
     app.document.querySelector = sel => sel === '#wave-base' ? { value: '230' } : null;
-    app.V.waveStep = app.dpSteps()[1];
+    app.V.waveStep = app.waveSteps()[1];
     app.saveWave('bench-press');
     const wv = app.S.waves['bench-press'];
     const shown = [0, 1, 2, 3].map(i => app.fmtW(app.kg2u(app.waveTarget({ ...wv, idx: i }).w)));

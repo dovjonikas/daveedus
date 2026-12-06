@@ -778,8 +778,10 @@ function openWaveModal(k, tplId, teId, choose){
   let dp = (te && te.dp) || 0;
   if(!dp) for(const tp of S.templates){ const e = tp.ex.find(x=>x.k===k && x.dp); if(e){ dp = e.dp; break; } }
   V.waveForm = wv ? (wv.form==='5431' ? '5431' : '5436') : '5431';
-  V.waveStep = wv ? wv.step : (dp || dpSteps()[1]);
-  V.waveInc = wv ? (wv.inc || wv.step) : dpSteps()[1];
+  V.waveStep = wv ? wv.step : (dp || waveSteps()[1]);
+  V.waveInc = wv ? (wv.inc || wv.step) : waveSteps()[1];
+  /* what the sheet opened with stays on offer, on the list or not */
+  V.waveOwn = { waveStep:V.waveStep, waveInc:V.waveInc };
   /* prefill: an active wave shows its own base; a new one auto-fills the
      e1RM-derived suggestion and falls back to the last top set */
   const rec = wv ? 0 : waveRecommend(k);
@@ -815,14 +817,28 @@ function renderWaveParts(){
   if(h) h.innerHTML = V.waveForm==='5431' ? esc(t('waveHint5431'))
     : esc(t('waveHint')) + `<br><span style="color:var(--ghost)">${esc(t('waveEndHint'))}</span>`;
   const s = $('#wave-steps');
-  if(s) s.innerHTML = `<span class="clbl wide">${t('waveStep')}</span>` + dpSteps().map(v=>
-    `<button class="rangetog ${Math.abs(V.waveStep-v)<.01?'acc':''}" onclick="V.waveStep=${v}; renderWaveParts()">+${fmtW(kg2u(v))}</button>`).join('');
+  if(s) s.innerHTML = `<span class="clbl wide">${t('waveStep')}</span>` + waveChips('waveStep');
   const n = $('#wave-incs');
   if(n){
     n.style.display = V.waveForm==='5431' ? '' : 'none';
-    n.innerHTML = `<span class="clbl wide">${t('waveInc')}</span>` + dpSteps().map(v=>
-      `<button class="rangetog ${Math.abs(V.waveInc-v)<.01?'acc':''}" onclick="V.waveInc=${v}; renderWaveParts()">+${fmtW(kg2u(v))}</button>`).join('');
+    n.innerHTML = `<span class="clbl wide">${t('waveInc')}</span>` + waveChips('waveInc');
   }
+}
+/* the wave's own steps, bigger than double progression's: a deadlift can climb
+   7.5 or 10 kg a week (in lb 2.5 to 15). Stored in kg like every weight.
+   dpSteps() stays the double-progression list of the editor and the card. */
+function waveSteps(){
+  return S.unit==='lb' ? [2.5, 5, 10, 15].map(v=>v/LB_PER_KG) : [1.25, 2.5, 5, 7.5, 10];
+}
+/* one chip row of the sheet (key: 'waveStep' or 'waveInc'): the list, plus the
+   value the sheet opened with when it is not on it (a share code, an older
+   save, a unit switch) - shown lit as it is, never swapped for a default */
+function waveChips(key){
+  const own = (V.waveOwn||{})[key];
+  const vs = waveSteps();
+  if(typeof own==='number' && own>0 && !vs.some(v=>Math.abs(v-own)<.01)) vs.push(own);
+  return vs.sort((a,b)=>a-b).map(v=>
+    `<button class="rangetog ${Math.abs(V[key]-v)<.01?'acc':''}" onclick="V.${key}=${v}; renderWaveParts()">+${fmtW(kg2u(v))}</button>`).join('');
 }
 /* the sheet's target: the slot or lift it was opened for (k alone = the lift's own wave) */
 function waveTargetRef(k){
@@ -840,7 +856,7 @@ function saveWave(k){
      the lifetime record - during a cut or a comeback the wave should reward
      beating who you are now. Editing an active wave keeps its history intact. */
   const series = recentSeries(k);
-  const step = Math.round((V.waveStep || dpSteps()[1])*1e6)/1e6; /* micro-kg: 5 lb must stay 5 lb, not 5.0001 */
+  const step = Math.round((V.waveStep || waveSteps()[1])*1e6)/1e6; /* micro-kg: 5 lb must stay 5 lb, not 5.0001 */
   const wv = {
     form: V.waveForm || (prev && prev.form) || '5436',
     base:kg, step, inc: Math.round((V.waveInc || step)*1e6)/1e6,

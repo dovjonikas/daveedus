@@ -341,3 +341,124 @@ describe('back-off from the workout card', () => {
     assert.equal(app.__asks.length, 0);
   });
 });
+
+describe('bigger steps for the wave', () => {
+  /* Lower A: deadlift as a top set and three back-offs, the way the lifter runs it */
+  const lower = () => {
+    const app = setup();
+    app.S.templates.push({ id: 'tL', name: 'Lower A', folderId: app.S.templates[0].folderId,
+      ex: [{ id: 'sL', k: 'deadlift', s: 4, r: '5', bo: 0.9 }] });
+    return app;
+  };
+  const slotL = app => app.S.templates.find(x => x.id === 'tL').ex[0];
+  /* the open wave sheet: the rows the app writes into, and the week-1 field */
+  const sheet = app => {
+    const els = {};
+    for (const id of ['#wave-forms', '#wave-hint', '#wave-steps', '#wave-incs', '#wave-base'])
+      els[id] = { innerHTML: '', value: '', style: {}, focus(){} };
+    app.document.querySelector = sel => els[sel] || null;
+    return els;
+  };
+  /* a row's chips as the lifter reads them, the lit one in brackets */
+  const chips = html => [...html.matchAll(/class="rangetog\s*(acc)?\s*"[^>]*>\+([\d.]+)</g)]
+    .map(m => (m[1] ? '[' + m[2] + ']' : m[2]));
+  /* a tap on the chip with this label */
+  const tap = (app, html, label) => {
+    const m = [...html.matchAll(/onclick="([^"]*)">\+([\d.]+)</g)].find(x => x[2] === label);
+    assert.ok(m, 'a +' + label + ' chip');
+    vm.runInContext(m[1], app);
+  };
+
+  test('deadlift from 140, 7.5 a week, 5 for the next round: 140x5, 147.5x4, 155x3, 162.5x1, then 145', () => {
+    const app = lower();
+    const els = sheet(app);
+    app.openWaveModal('deadlift', 'tL', 'sL');
+    tap(app, els['#wave-steps'].innerHTML, '7.5');
+    tap(app, els['#wave-incs'].innerHTML, '5');
+    els['#wave-base'].value = '140';
+    app.saveWave();
+    assert.deepEqual(plain({ ...slotL(app).wave, started: 0 }),
+      { form: '5431', base: 140, step: 7.5, inc: 5, idx: 0, rounds: 0, startBest: 0, started: 0 });
+    const tops = [];
+    for (let week = 1; week <= 4; week++) {
+      app.startWorkout('tL');
+      app.__asks.length = 0;
+      tickAll(app);   /* after the single the question comes, and the answer is RPE 9 or easier */
+      if (week === 4) assert.ok(app.__asks.some(q => q.includes('RPE 9')), 'asked after the single');
+      app.finishWorkout(true);
+      const top = app.S.history[0].exercises[0].sets[0];
+      tops.push(top.weight + ' x ' + top.reps);
+    }
+    assert.deepEqual(tops, ['140 x 5', '147.5 x 4', '155 x 3', '162.5 x 1']);
+    assert.equal(slotL(app).wave.base, 145, 'the next round starts 5 kg heavier');
+    assert.equal(slotL(app).wave.idx, 0);
+    app.startWorkout('tL');
+    assert.deepEqual(plain(app.planFor(app.S.active.exercises[0], 0)), { w: 145, r: 5 });
+  });
+  test('step and next round both offer 1.25, 2.5, 5, 7.5 and 10 kg - in lb 2.5, 5, 10 and 15', () => {
+    const app = lower();
+    const els = sheet(app);
+    app.openWaveModal('deadlift', 'tL', 'sL');
+    assert.deepEqual(chips(els['#wave-steps'].innerHTML), ['1.25', '[2.5]', '5', '7.5', '10']);
+    assert.deepEqual(chips(els['#wave-incs'].innerHTML), ['1.25', '[2.5]', '5', '7.5', '10']);
+    app.S.unit = 'lb';
+    app.openWaveModal('deadlift', 'tL', 'sL');
+    assert.deepEqual(chips(els['#wave-steps'].innerHTML), ['2.5', '[5]', '10', '15']);
+    assert.deepEqual(chips(els['#wave-incs'].innerHTML), ['2.5', '[5]', '10', '15']);
+  });
+  test('double progression keeps its own buttons, in the program editor and on the workout card', () => {
+    const app = lower();
+    app.V.editTpl = 'tL';
+    assert.deepEqual(chips(app.htmlTplEdit()), ['1.25', '2.5', '5']);
+    app.startWorkout('tL');
+    vm.runInContext('openModal = h => { __modal = h; };', app);
+    app.openTargetEdit(0);
+    assert.deepEqual(chips(app.__modal), ['1.25', '2.5', '5']);
+  });
+  test('a step that is not on the list shows lit as its own chip, and stays as it is', () => {
+    const app = lower();
+    slotL(app).wave = { form: '5431', base: 140, step: 3.75, inc: 1, idx: 1, rounds: 0, startBest: 0, started: 1 };
+    const els = sheet(app);
+    app.openWaveModal('deadlift', 'tL', 'sL');
+    assert.deepEqual(chips(els['#wave-steps'].innerHTML), ['1.25', '2.5', '[3.75]', '5', '7.5', '10']);
+    assert.deepEqual(chips(els['#wave-incs'].innerHTML), ['[1]', '1.25', '2.5', '5', '7.5', '10']);
+    tap(app, els['#wave-steps'].innerHTML, '5');
+    assert.deepEqual(chips(els['#wave-steps'].innerHTML), ['1.25', '2.5', '3.75', '[5]', '7.5', '10'], 'still there to go back to');
+    tap(app, els['#wave-steps'].innerHTML, '3.75');
+    els['#wave-base'].value = '140';
+    app.saveWave();
+    const w = slotL(app).wave;
+    assert.deepEqual([w.step, w.inc, w.idx], [3.75, 1, 1], 'as it was, in the same week');
+  });
+  test('in lb a step set in kg shows as it is, never rounded onto the list', () => {
+    const app = lower();
+    app.S.unit = 'lb';
+    slotL(app).wave = { form: '5431', base: 140, step: 7.5, inc: 5, idx: 0, rounds: 0, startBest: 0, started: 1 };
+    const els = sheet(app);
+    app.openWaveModal('deadlift', 'tL', 'sL');
+    assert.deepEqual(chips(els['#wave-steps'].innerHTML), ['2.5', '5', '10', '15', '[16.53]']);
+    assert.deepEqual(chips(els['#wave-incs'].innerHTML), ['2.5', '5', '10', '[11.02]', '15']);
+    els['#wave-base'].value = '308.65';
+    app.saveWave();
+    assert.deepEqual([slotL(app).wave.step, slotL(app).wave.inc], [7.5, 5]);
+  });
+  test('a share code carries the step as it is: 7.5 goes out and comes back 7.5', () => {
+    const app = lower();
+    slotL(app).wave = { form: '5431', base: 140, step: 7.5, inc: 5, idx: 2, rounds: 1, startBest: 0, started: 1 };
+    vm.runInContext('openModal = h => { __modal = h; };', app);
+    app.shareFolder(app.S.templates[0].folderId);
+    const code = app.__modal.match(/DVD1\.[\w-]+/)[0];
+    const other = setup();
+    other.document.querySelector = sel => (sel === '#import-code' ? { value: code } : null);
+    other.doImport();
+    const la = other.S.templates.find(x => x.name === 'Lower A');
+    assert.ok(la, 'the program arrived');
+    assert.deepEqual(plain({ ...la.ex[0].wave, started: 0 }),
+      { form: '5431', base: 140, step: 7.5, inc: 5, idx: 0, rounds: 0, startBest: 0, started: 0 });
+    const saved = other.hydrate(plain(other.S)).templates.find(x => x.name === 'Lower A');
+    assert.equal(saved.ex[0].wave.step, 7.5, 'and the saved data keeps it');
+    const top = other.importTplPayload({ name: 'Ten', ex: [{ k: 'deadlift', s: 1, r: '5',
+      wave: { form: '5431', base: 140, step: 10, inc: 10 } }] }, null).ex[0].wave;
+    assert.deepEqual([top.step, top.inc], [10, 10], 'the top of the list fits too');
+  });
+});

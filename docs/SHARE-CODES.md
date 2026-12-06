@@ -50,8 +50,8 @@ Inside a program the workouts drop `t`: `{ "name": "Upper A", "ex": [ ... ] }`.
 |---|---|
 | `form` | `"5431"`: top set ×5, ×4, ×3, then a single, one `step` heavier each week. After the single the app asks whether it was RPE 9 or easier: yes and the next round starts `inc` heavier, no and the round repeats. `"5436"`: the classic wave, ×5, ×4, ×3, then base ×6, ending itself on a new best or after 3 flat rounds |
 | `base` | Week-1 weight in kg (the top set ×5) |
-| `step` | kg added each week |
-| `inc` | kg the next round starts heavier after an RPE 9 or easier single (`5431` only; defaults to `step`) |
+| `step` | kg added each week, up to 10. Kept exactly as written: `7.5` stays 7.5 |
+| `inc` | kg the next round starts heavier after an RPE 9 or easier single, up to 10 (`5431` only; defaults to `step`) |
 
 ## Example
 
