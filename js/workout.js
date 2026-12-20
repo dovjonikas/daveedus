@@ -1131,6 +1131,7 @@ function saveBase(xi){
   const ex = S.active.exercises[xi];
   if(!ex) return;
   const kg = baseKg(($('#base-in')||{}).value);
+  const had = ex.base > 0;
   if(kg) ex.base = kg; else delete ex.base;
   /* remembered per MACHINE (0 = switched off on purpose - history stops suggesting it) */
   if(!S.mbase) S.mbase = {};
@@ -1141,6 +1142,7 @@ function saveBase(xi){
   const te = tplEntryFor(ex);
   if(te && te.k===ex.k){ if(kg) te.base = kg; else delete te.base; }
   save(); closeModal(); render(); scheduleCloudSync();
+  if(kg && !had) askOld(ex, 'mb');
 }
 
 /* ===== quick sets x reps editor: tap the "3x10" chip on a workout card =====
@@ -1838,7 +1840,56 @@ function toggleX2(xi){
   if(te){ if(ex.x2) te.x2 = true; else delete te.x2; scheduleCloudSync(); }
   S.tips.x2 = 1;
   save(); render();
+  if(ex.x2 && hasX2(ex) && askOld(ex, 'x2')) return; /* the question says it, and more */
   toast(t(ex.x2 ? 'x2On' : 'x2Off'));
+}
+/* the entries of a lift logged before ×2 or the machine's own weight was
+   switched on for it. They were typed some other way, so the first session
+   after the switch would read as a jump: a false record and a leap in est. 1RM.
+   Asked once per lift, right after the tap that switched it on and never on
+   its own. A question closed without an answer counts as asked. */
+function oldEntries(k, kind){
+  const out = [];
+  for(const h of S.history) for(const e of h.exercises)
+    if(e.k===k && !(kind==='x2' ? e.x2 : e.mb>0) && e.sets.some(s=>s.weight>0)) out.push(e);
+  return out;
+}
+function askOld(ex, kind){
+  const k = ex.k, base = ex.base;
+  const list = S.oldAsked[k] ? [] : oldEntries(k, kind);
+  if(!list.length) return false;
+  S.oldAsked[k] = 1; save();
+  if(kind==='x2') ask(t('oldX2Q'), t('oldX2One'), ()=>markOld(k, list, 'one'),
+    { no:{ label:t('oldX2Both'), fn:()=>markOld(k, list, 'both') } });
+  /* plates and machine: nothing to change, the card already reads an entry
+     without a machine weight as the whole load (ghostW) */
+  else ask(t('oldMbQ'), t('oldMbPlates'), ()=>markOld(k, list, 'plates', base), { no:{ label:t('oldMbAll'), fn:()=>{} } });
+  return true;
+}
+/* one dumbbell: they count both from now on. Both together: they show one
+   dumbbell and keep their totals. Only the plates: the machine is added. */
+function markOld(k, list, how, base){
+  const was = list.map(e=>({ e, x2:e.x2, mb:e.mb, w:e.sets.map(s=>s.weight) }));
+  for(const e of list){
+    if(how==='plates'){ e.mb = base; continue; }
+    e.x2 = 1;
+    if(how==='both') for(const s of e.sets) s.weight = s.weight/2;
+  }
+  freshLast(k); save(); render(); scheduleCloudSync();
+  undoToast(how==='plates' ? t('oldMbDone', { w:wu(base, true) }) : t(how==='one' ? 'oldX2OneDone' : 'oldX2BothDone'), ()=>{
+    for(const o of was){
+      o.e.sets.forEach((s,i)=>{ s.weight = o.w[i]; });
+      if(o.x2) o.e.x2 = o.x2; else delete o.e.x2;
+      if(o.mb) o.e.mb = o.mb; else delete o.e.mb;
+    }
+    freshLast(k); scheduleCloudSync();
+  });
+}
+/* the open workout's "last time" for a lift, read again from the log */
+function freshLast(k){
+  if(!S.active) return;
+  for(const ex of S.active.exercises)
+    if(ex.k===k) ex.last = lastForExercise(ex.k, ex.name, ex.tplId, slotOf(ex.k, ex.tplId, ex.teId));
 }
 function toggleSet(xi,si){
   const ex = S.active.exercises[xi];

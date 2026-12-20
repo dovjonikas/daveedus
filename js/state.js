@@ -153,6 +153,7 @@ function defaultState(){
            dlaSnooze:0, /* passive deload advisor: snoozed-until ts */
            onboarded:0, a2hsOff:0, /* one-time first-launch intro / install-hint dismissal */
            tips:{}, /* one-time tips on the workout card that were closed or outgrown: { x2:1, base:1 } */
+           oldAsked:{}, /* lifts asked once how their earlier entries were typed, when ×2 or a machine's own weight was switched on: { key:1 } */
            plates:{ kg:PLATE_DEF.kg.slice(), lb:PLATE_DEF.lb.slice() } };
 }
 /* validate + migrate a raw state object; returns null if unusable.
@@ -316,6 +317,9 @@ function hydrate(s){
   const tips = s.tips && typeof s.tips==='object' ? s.tips : {};
   s.tips = {};
   for(const k of ['x2','base']) if(tips[k]) s.tips[k] = 1;
+  const oa = s.oldAsked && typeof s.oldAsked==='object' && !Array.isArray(s.oldAsked) ? s.oldAsked : {};
+  s.oldAsked = {};
+  for(const k in oa) if(oa[k]===1 && k && k.length<=80) s.oldAsked[k] = 1;
   return Object.assign(defaultState(), s);
 }
 let LS_OK = false; /* did localStorage contain valid data at boot? */

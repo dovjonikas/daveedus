@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.39.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.40.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -325,7 +325,11 @@ const T = {
   sumSled:'{b} sled + {p} plates = {s} {u}', sumMach:'{b} machine + {p} plates = {s} {u}', sumStack:'{b} machine + {p} added = {s} {u}',
   sumEg:'For example, {x}', sumBw:'{b} body weight + {a} added = {s} {u}',
   tipX2:'×2 counts both dumbbells. Type the weight of one.', tipBase:'{c} is for what the machine weighs empty. You enter it once.',
-  x2On:'Both dumbbells are counted', x2Off:'One dumbbell is counted'
+  x2On:'Both dumbbells are counted', x2Off:'One dumbbell is counted',
+  oldX2Q:'So far, did you type the weight of one dumbbell, or of both together?', oldX2One:'One dumbbell', oldX2Both:'Both together',
+  oldX2OneDone:'Earlier entries now count both dumbbells', oldX2BothDone:'Earlier entries now show one dumbbell',
+  oldMbQ:'So far, did you type only the plates, or the plates and the machine?', oldMbPlates:'Only the plates', oldMbAll:'Plates and machine',
+  oldMbDone:"Earlier entries now count the machine's {w} too"
 };
 
 function t(k, vars){

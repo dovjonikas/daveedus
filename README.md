@@ -59,7 +59,7 @@ Settings starts with a row called "How it works": every feature as a short loop,
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, bodyweight exercises, kg or lb.
 - An exercise's ⋯ menu keeps the everyday things first: swap, plate calculator, superset, remove. Drop sets, waves, back-off sets and max tests sit under More, each with one line on what it does. Whatever is on for that exercise shows at the top.
-- Two dumbbells: type the weight of one and both are counted. A machine's own weight is typed once, and after that only the plates you add. The first time either one comes up, one line on the card says what the small button is for.
+- Two dumbbells: type the weight of one and both are counted. A machine's own weight is typed once, and after that only the plates you add. The first time either one comes up, one line on the card says what the small button is for. Switching either one on for a lift that already has entries asks once how those were typed, so old and new numbers count the same way, with Undo.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.
 - Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps, in the plan colour. Switch it on under More in the exercise menu mid-workout, or in the editor. A back-off you type yourself is left alone.
 - Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
