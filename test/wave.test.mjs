@@ -270,9 +270,9 @@ describe('back-off from the workout card', () => {
     return app;
   };
   const ws = app => app.S.active.exercises[0].sets.map(s => (s.w || '') + '/' + (s.r || '')).join(' ');
-  test('the card menu has Back-off next to Wave', () => {
+  test('the card menu has Back-off next to Wave, under More', () => {
     const app = gym();
-    app.openExMenu(0);
+    app.openExMore(0);
     const m = app.__modal;
     assert.ok(m.includes('openBoFor(0)'), 'Back-off is there');
     assert.ok(m.indexOf('openWaveFor(0)') < m.indexOf('openBoFor(0)'), 'right after Wave');

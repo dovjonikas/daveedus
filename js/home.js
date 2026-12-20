@@ -184,7 +184,7 @@ function htmlHome(){
   }).filter(Boolean);
   if(cards.length){
     h += `<h2 class="sec" style="display:flex;align-items:center"><span style="flex:1">${t('homeTemplates')}</span>
-      ${(dl || !mainId)?'':`<button class="secbtn" onclick="startDeload()">${t('dlBtn')}</button>`}</h2>
+      ${(dl || !dlCanStart())?'':`<button class="secbtn" onclick="startDeload()">${t('dlBtn')}</button>`}</h2>
       <div class="splitgrid">${cards.join('')}</div>`;
   }
   const loose = looseTemplates();

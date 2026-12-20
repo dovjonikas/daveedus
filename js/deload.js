@@ -72,6 +72,17 @@ function setMainFolder(id){
   save(); render(); scheduleCloudSync();
   toast(t('mainSet',{n:f.name}));
 }
+/* the Deload button on Home waits until a deload can mean something: one full
+   round of the main program since the last deload, or three weeks of training.
+   A phone that has not trained has nothing to deload. */
+function dlCanStart(){
+  const fid = mainFolderId();
+  if(!fid) return false;
+  const counts = tplCounts();
+  const tpls = S.templates.filter(tp=>tp.folderId===fid && tp.ex.length);
+  if(tpls.length && tpls.every(tp=>counts[tp.id] > 0)) return true;
+  return (hardWeeks() || 0) >= 3;
+}
 /* deload suggestion from a previous load (kg), rounded to the plate step;
    assisted (negative) loads are left alone - scaling them would make the set harder */
 /* pct = the share the running deload pass pinned at its start (S.active.dlp) */

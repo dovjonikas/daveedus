@@ -10,7 +10,6 @@
 
 /* id: [title, text] - i18n keys */
 const HOW = {
-  welcome:['obwT','obwB'], /* the tour's first words - not a row of the screen */
   last:['ob1T','ob1B'], type:['ob2T','ob2B'], rest:['hwRestT','hwRestB'], note:['hwNoteT','hwNoteB'],
   base:['hwBaseT','hwBaseB'], x2:['hwX2T','hwX2B'], warm:['ob5T','ob5B'], plates:['plates','hwPlatesB'],
   bwlift:['hwBwT','hwBwB'],
@@ -123,6 +122,9 @@ const obBtn = (cls, label, tap) => `<button class="btn ${cls}${obOn(tap)}">${lab
 const obSum = txt => `<div class="sumline">${txt}</div>`;
 const obToast = txt => `<div class="obtoast"><span>${txt}</span></div>`;
 const obSheet = (title, body) => `<div class="obttl">${title}</div>${body}`;
+/* the way to a training tool: ⋯, More, then the tool with its dim line */
+const obToMore = () => obMenu([ACT_ICONS.x, t('woDelExBtn'), 0, 'danger'], [ACT_ICONS.more, t('moreBtn'), 1]);
+const obTool = (icon, label, sub, tap) => [icon, `${label}<small>${t(sub)}</small>`, tap];
 
 const OB_DEMOS = {
   last(q, u){
@@ -238,7 +240,7 @@ const OB_DEMOS = {
     const opt = (cls, label) => `<div class="swapitem${cls}"><span class="sn">${label}</span></div>`;
     return [
       obHead(k, obMore(1)) + obHdr() + obRow({ n:1, prev:`${w} ${u} × 12`, w, r:12, cur:1 }),
-      obMenu([ACT_ICONS.plates, t('plates')], [ACT_ICONS.x, t('woDelExBtn'), 1, 'danger']),
+      obMenu([ACT_ICONS.link, t('superset')], [ACT_ICONS.x, t('woDelExBtn'), 1, 'danger']),
       obSheet(esc(t('rmTitle', { n:exName(k) })), `<div class="swaplist">${opt('', t('rmToday'))}${opt(' danger', t('rmGood', { w:'Upper A' }))}</div>`)
     ];
   },
@@ -295,7 +297,8 @@ const OB_DEMOS = {
     const plus = tap => `<button class="dropbtn${obOn(tap)}">D+${obDot(tap)}</button>`;
     const top = obHead(k, obMore()) + obRow({ n:1, prev, w, r:12, typed:1, done:1, side:plus(0) });
     return [
-      obMenu([ACT_ICONS.plates, t('plates')], ['D+', t('dropTog'), 1]),
+      obToMore(),
+      obMenu(obTool('D+', t('dropTog'), 'moreDropB', 1), obTool('∿', t('waveMode'), 'moreWaveB')),
       obHead(k, obMore()) + obRow({ n:1, prev, w, r:12, typed:1, done:1, side:plus(1) }) + obRow({ n:2, prev, w, r:12, cur:1, side:plus(0) }),
       top + obRow({ n:'D', w:q(15,35), r:10, typed:1, cur:1, side:'<button class="dropbtn del">✕</button>' }) + obRow({ n:2, prev, w, r:12, side:plus(0) })
     ];
@@ -303,7 +306,8 @@ const OB_DEMOS = {
   bo(q, u){
     const k = 'back-squat', w = q(100,200), prev = `${q(97.5,195)} ${u} × 5`, rest = boLoad({ k }, w, 0.9);
     return [
-      obMenu([ACT_ICONS.plates, t('plates')], ['↘', t('boLabel'), 1]),
+      obToMore(),
+      obMenu(obTool('∿', t('waveMode'), 'moreWaveB'), obTool('↘', t('boLabel'), 'moreBoB', 1)),
       obSheet(t('boLabel'), `<div class="ctlrow">${[95,90,85,80].map(p=>`<button class="rangetog${obOn(p===90)}">${p}%${obDot(p===90)}</button>`).join('')}</div>`),
       obHead(k, obTarget('3×5') + obMore()) + obRow({ n:1, prev, w, r:5, typed:1, cur:1 }) + [2,3].map(n=>obRow({ n, w:rest, r:5, plan:1 })).join('')
     ];
@@ -358,7 +362,6 @@ const OB_DEMOS = {
   }
 };
 function obDemo(id){
-  if(id==='welcome') return '<div class="obdemo obw" aria-hidden="true"><span class="obwm">Daveedus</span></div>';
   return obFilm(...OB_DEMOS[id]((kg, lb)=>S.unit==='lb' ? lb : kg, unitL()));
 }
 /* "50 sled + 80 plates = 130 kg": the demo's last frame, and live in the

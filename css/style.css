@@ -939,7 +939,7 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .swapitem .pinbtn svg{width:14px; height:14px;}
 .swapitem .pinbtn:active{opacity:.6;}
 /* exercise action menu rows: leading icon + label */
-.swapitem .mi{flex:none; display:flex; color:var(--dim);}
+.swapitem .mi{flex:none; display:flex; justify-content:center; width:22px; color:var(--dim);} /* one width, so the labels start in one line */
 .swapitem .mi svg{width:18px; height:18px;}
 .swapitem.on .mi{color:var(--accent-soft);}
 .swapitem.danger{color:var(--red);}
@@ -1198,7 +1198,14 @@ button:focus-visible, .chip:focus-visible, .switch:focus-visible{
   html{scroll-behavior:auto;}
 }
 
-/* first card: the way back for a lifter moving from another phone, above the fold */
+/* first card: three ways to start, kg or lb, and the way back for a new phone */
+.obq{font-size:13px; font-weight:700; color:var(--dim); margin:0 4px 8px;}
+.swapitem.obway{min-height:64px; padding:9px 14px;}
+.swapitem .obr-go{flex:none; font-size:20px; line-height:1; color:var(--ghost);}
+.obunit{margin:8px 4px 6px;}
+/* the last card of the tour: where the rest is explained */
+.obhint{color:var(--dim); font-size:14px; line-height:1.5; margin:-6px 2px 0;}
+/* the way back for a lifter moving from another phone */
 .obrestore{display:flex; align-items:center; gap:9px; width:100%; min-height:46px; margin:0 0 10px;
   background:var(--accent-bg); color:var(--accent-soft); border:none; border-radius:12px; padding:0 14px;
   font-size:14px; font-weight:700; text-align:left;}
@@ -1258,11 +1265,6 @@ button:focus-visible, .chip:focus-visible, .switch:focus-visible{
 .obdemo .splitcard, .obdemo .tplbtn, .obdemo .stat{box-shadow:none; border-color:var(--line);}
 .tname small{color:var(--dim); font-size:13px; font-weight:600;}
 .obbody{font-size:15px; line-height:1.6; color:var(--text); margin:0 2px 18px;}
-/* welcome card: the wordmark, same sheen as the topbar title */
-.obdemo.obw{display:flex; align-items:center; justify-content:center; padding:30px 14px;}
-.obw .obwm{font-family:var(--display); font-size:30px; font-weight:800; letter-spacing:-.4px;
-  background:linear-gradient(128deg, var(--text) 45%, var(--accent-soft) 92%);
-  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;}
 
 /* ============ how it works ============ */
 /* the way in, the first row of Settings */

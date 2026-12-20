@@ -80,12 +80,13 @@ export function makeApp(){
     unlockAudio = () => {}; /* boot.js: the rest-timer sound needs a real tap */
     /* ui.js ask(): the in-app yes/no sheet. Every question is recorded; the
        answer is __askAnswer - true (the main button), 'alt' (the second
-       button) or false (Back) */
+       button) or false (Back, or the question's own second answer) */
     __asks = []; __askAnswer = true;
     ask = (msg, okLabel, onYes, opts) => {
-      __asks.push(msg);
+      __asks.push(msg); __askLast = { msg, okLabel, opts: opts || {} };
       if (__askAnswer === 'alt'){ if (opts && opts.alt) opts.alt.fn(); }
       else if (__askAnswer) onYes();
+      else if (opts && opts.no) opts.no.fn(); /* a question with its own second answer in place of Back */
     };
   `, ctx);
   ctx.__stopTimers = () => { for (const h of timers) clearTimeout(h); timers.clear(); };

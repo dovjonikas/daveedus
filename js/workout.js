@@ -194,6 +194,21 @@ function menuRow(cls, icon, label, action){
   return `<button class="swapitem ${cls}"${action?` onclick="closeModal();${action}"`:''}>
        <span class="mi">${icon}</span><span class="sn">${label}</span></button>`;
 }
+/* the training tools of an exercise: under More, each with one dim line on what
+   it does. One switched on for this exercise is shown at the top instead, lit,
+   where it can be changed or switched off. */
+function exTools(ex, xi){
+  if(isTimeEx(ex.k)) return [{ on:!!ex.dropUi, icon:'D+', label:t('dropTog'), sub:t('moreDropB'), act:`toggleDropUi(${xi})` }];
+  const bo = boOf(ex);
+  return [
+    { on:!!ex.dropUi, icon:'D+', label:t('dropTog'), sub:t('moreDropB'), act:`toggleDropUi(${xi})` },
+    { on:!!waveFor(ex), icon:'∿', label:t('waveMode'), sub:t('moreWaveB'), act:`openWaveFor(${xi})` },
+    { on:!!bo, icon:'↘', label:bo ? t('boLabel')+' · '+Math.round(bo*100)+'%' : t('boLabel'), sub:t('moreBoB'), act:`openBoFor(${xi})` },
+    { on:false, icon:ACT_ICONS.star, label:t('maxBtn'), sub:t('moreMaxB'), act:`addMaxCard(${xi})` }
+  ];
+}
+/* the ⋯ menu: the everyday items first, always in the same places, then what is
+   switched on, then More, and How it works last */
 function openExMenu(xi){
   const ex = S.active.exercises[xi];
   if(!ex) return;
@@ -210,18 +225,27 @@ function openExMenu(xi){
       </div>`);
     return;
   }
+  const tools = exTools(ex, xi);
   openModal(`<h3>${esc(ex.name)}<button class="x" onclick="closeModal()">✕</button></h3>
     <div class="swaplist">
       ${item(ex.k!==ex.baseK?'on':'', ACT_ICONS.swap, t('swapTitle'), `openSwapMenu(${xi})`)}
       ${bw?'':item('', ACT_ICONS.plates, t('plates'), `openPlates(${xi})`)}
-      ${item(ex.dropUi?'on':'', 'D+', t('dropTog'), `toggleDropUi(${xi})`)}
-      ${isTimeEx(ex.k)?'':item(waveFor(ex)?'on':'', '∿', t('waveMode'), `openWaveFor(${xi})`)}
-      ${isTimeEx(ex.k)?'':item(boOf(ex)?'on':'', '↘', boOf(ex) ? t('boLabel')+' · '+Math.round(boOf(ex)*100)+'%' : t('boLabel'), `openBoFor(${xi})`)}
-      ${isTimeEx(ex.k)?'':item('', ACT_ICONS.star, t('maxBtn'), `addMaxCard(${xi})`)}
       ${notLast?item(ex.ss?'on':'', ACT_ICONS.link, t('superset'), `toggleWoSS(${xi})`):''}
       ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `askRemoveEx(${xi})`)}
+      ${tools.filter(x=>x.on).map(x=>item('on', x.icon, x.label, x.act)).join('')}
+      ${tools.some(x=>!x.on)?item('', ACT_ICONS.more, t('moreBtn'), `openExMore(${xi})`):''}
       ${how}
     </div>`);
+}
+/* More: the tools not in use on this exercise, and the way back */
+function openExMore(xi){
+  const ex = S.active && S.active.exercises[xi];
+  if(!ex) return;
+  openModal(`<h3>${esc(ex.name)}<button class="x" onclick="closeModal()">✕</button></h3>
+    <div class="swaplist">
+      ${exTools(ex, xi).filter(x=>!x.on).map(x=>menuRow('', x.icon, `${x.label}<small>${x.sub}</small>`, x.act)).join('')}
+    </div>
+    <button class="btn ghostbtn" onclick="openExMenu(${xi})">${t('askBack')}</button>`);
 }
 function onBwInput(xi,v){
   const ex = S.active.exercises[xi];

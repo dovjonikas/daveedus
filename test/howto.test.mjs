@@ -211,6 +211,7 @@ describe('the tour plays the same loops', () => {
   test('a card about a feature is the row of that feature: same name, words and loop', () => {
     const app = withBoot();
     app.openOnboarding();
+    tap(app, app.__modal, 'Use a ready program'); /* past the first card, which asks how to start */
     const seen = [];
     for (let i = 0; i < 12 && app.__modal; i++) {
       const demo = app.__modal.match(/<div class="obdemo[\s\S]*?(?=<div class="obbody">)/);

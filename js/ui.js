@@ -15,11 +15,12 @@
    opts: danger (red main button), alt { label, fn } (a second choice). */
 function ask(msg, okLabel, onYes, opts){
   const o = opts || {};
-  V.ask = { yes:onYes, alt:o.alt ? o.alt.fn : null };
+  /* o.no = { label, fn }: a second answer of its own in place of Back */
+  V.ask = { yes:onYes, alt:o.alt ? o.alt.fn : null, no:o.no ? o.no.fn : null };
   openModal(`<div class="askmsg">${esc(msg)}</div>
     <button class="btn ${o.danger?'danger':'primary'}" onclick="askAnswer('yes')">${esc(okLabel)}</button>
     ${o.alt?`<button class="btn danger" onclick="askAnswer('alt')">${esc(o.alt.label)}</button>`:''}
-    <button class="btn ghostbtn" onclick="askAnswer('')">${t('askBack')}</button>`);
+    <button class="btn ghostbtn" onclick="askAnswer('${o.no?'no':''}')">${o.no ? esc(o.no.label) : t('askBack')}</button>`);
 }
 function askAnswer(which){
   const a = V.ask; V.ask = null;

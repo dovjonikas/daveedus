@@ -62,6 +62,14 @@ function looseTemplates(){
    ones keep their workouts, history and comparison column - they just stop
    asking for attention. */
 function activeFolders(){ return S.folders.filter(f=>!f.arch); }
+/* the ready programs the app came with, as long as nobody changed them (a save
+   from before v2.39 has no seed mark, so its programs count as changed). A
+   program of the lifter's own sends them to the archive: never deleted, one tap
+   in Programs brings them back. */
+function readyUntouched(f){ return !!f.seed && f.seed===progSig(f, S.templates); }
+function archiveReady(keep){
+  for(const f of S.folders) if(f!==keep && !f.arch && readyUntouched(f)) f.arch = true;
+}
 /* one row of the Programs list; an archived one sits dimmed in the Archive
    fold with Restore where Pin and Archive were */
 function folderRowHtml(f){

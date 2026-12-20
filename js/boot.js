@@ -138,36 +138,57 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   }
 });
 
-/* ===== first-launch tour: a few short cards, never shown again ===== */
-/* closing the tour re-renders: step 0 can change the unit, and Home was
-   already drawn before the tour opened */
-function obClose(){ closeModal(); render(); }
+/* ===== first-launch tour: five short cards, never shown again =====
+   1 how to start (a code, a ready program, or one's own) with kg or lb and the
+   way back for a new phone; 2 the style; 3-5 rows of "How it works" (howto.js),
+   one title, one text and one demo for both. The last card says where the rest is. */
+const OB_STEPS = ['start','style','last','type','swap'];
+/* closing the tour re-renders: the first card can change the unit, and Home was
+   already drawn before the tour opened. "Build my own" ends in its editor. */
+function obClose(){
+  closeModal();
+  const g = V.obGo; V.obGo = null;
+  if(g && S.folders.some(f=>f.id===g)) openSplit(g); else render();
+  if(V.obToast){ toast(V.obToast); V.obToast = null; } /* "Program ... added", from the code card */
+}
 function openOnboarding(){
   S.onboarded = 1; save(); /* even a backdrop dismiss counts as seen */
-  V.ob = 0;
+  V.ob = 0; V.obGo = null; V.obToast = null;
   renderOb();
 }
-/* the cards after the first one are rows of "How it works" (howto.js): one
-   title, one text and one demo for both */
-const OB_STEPS = ['welcome','last','type','swap','warm','star','bw','backup'];
 function renderOb(){
-  const i = V.ob||0;
-  const N = OB_STEPS.length + 1;
+  V.obCode = 0;
+  const i = V.ob||0, id = OB_STEPS[i], N = OB_STEPS.length;
   const dots = Array.from({length:N},(_,j)=>`<span class="obdot${j===i?' on':''}"></span>`).join('');
-  const dotRow = `<div style="display:flex;justify-content:center;gap:6px;margin-bottom:16px">${dots}</div>`;
-  /* step 0: units, theme and skin - every pick applies INSTANTLY, so the sheet
-     itself is the live preview before Next is ever pressed */
-  if(i===0){
-    openModal(`<h3>Daveedus<button class="x" onclick="obClose()">✕</button></h3>
-      <button class="obrestore" onclick="obRestore()">${ACT_ICONS.dl}<span>${t('obRestoreBtn')}</span><span class="obr-go">›</span></button>
-      <div class="card">
-        <div class="setline">
-          <span class="lb">${t('setUnit')}</span>
-          <div class="seg">
-            <button class="${(S.unit||'kg')==='kg'?'on':''}" onclick="S.unit='kg';save();renderOb()">kg</button>
-            <button class="${S.unit==='lb'?'on':''}" onclick="S.unit='lb';save();renderOb()">lb</button>
-          </div>
+  const dotRow = `<div style="display:flex;justify-content:center;gap:6px;margin:16px 0">${dots}</div>`;
+  const head = txt => `<h3>${txt}<button class="x" onclick="obClose()">✕</button></h3>`;
+  const next = `<button class="btn primary" onclick="V.ob++; renderOb()">${t('obNext')}</button>`;
+  if(id==='start'){
+    const way = (fn, label, sub) => `<button class="swapitem obway" onclick="${fn}"><span class="sn">${label}<small>${sub}</small></span><span class="obr-go">›</span></button>`;
+    openModal(head(t('obwT')) + `
+      <div class="obbody">${t('obwB')}</div>
+      <div class="obq">${t('obStartQ')}</div>
+      <div class="swaplist">
+        ${way('obCodeCard()', t('obStartCode'), t('obStartCodeB'))}
+        ${way('V.ob=1; renderOb()', t('obStartReady'), t('obStartReadyB'))}
+        ${way('obOwn()', t('obStartOwn'), t('obStartOwnB'))}
+      </div>
+      <div class="setline obunit">
+        <span class="lb">${t('setUnit')}</span>
+        <div class="seg">
+          <button class="${(S.unit||'kg')==='kg'?'on':''}" onclick="S.unit='kg';save();renderOb()">kg</button>
+          <button class="${S.unit==='lb'?'on':''}" onclick="S.unit='lb';save();renderOb()">lb</button>
         </div>
+      </div>
+      <button class="obrestore" onclick="obRestore()">${ACT_ICONS.dl}<span>${t('obRestoreBtn')}</span><span class="obr-go">›</span></button>
+      ${dotRow}`);
+    return;
+  }
+  /* theme and style: every pick applies at once, so the card is its own preview */
+  if(id==='style'){
+    openModal(head(t('setStyle')) + `
+      <div class="obbody">${t('obStyleB')}</div>
+      <div class="card">
         <div class="setline">
           <span class="lb">${t('setTheme')}</span>
           <div class="seg">
@@ -175,19 +196,39 @@ function renderOb(){
             <button class="${S.theme==='light'?'on':''}" onclick="S.theme='light';save();applyTheme();renderOb()">${t('themeLight')}</button>
           </div>
         </div>
-        <div style="color:var(--dim);font-size:13px;margin:12px 0 8px">${t('setStyle')}</div>
-        <div class="swaplist">${skinRowsHtml("S.skin='KEY';save();applyTheme();renderOb()")}</div>
+        <div class="swaplist" style="margin-top:12px">${skinRowsHtml("S.skin='KEY';save();applyTheme();renderOb()")}</div>
       </div>
-      ${dotRow}
-      <button class="btn primary" onclick="V.ob=1;renderOb()">${t('obNext')}</button>`);
+      ${dotRow}${next}`);
     return;
   }
-  const id = OB_STEPS[i-1], lastStep = i === N-1;
-  openModal(`<h3>${howTitle(id)}<button class="x" onclick="obClose()">✕</button></h3>
-    ${obDemo(id)}
+  const last = i === N-1;
+  openModal(head(howTitle(id)) + `${obDemo(id)}
     <div class="obbody">${howText(id)}</div>
+    ${last ? `<div class="obhint">${t('obHowWhere')}</div>` : ''}
     ${dotRow}
-    <button class="btn primary" onclick="${lastStep?'obClose()':'V.ob++; renderOb()'}">${lastStep?t('obDone'):t('obNext')}</button>`);
+    ${last ? `<button class="btn primary" onclick="obClose()">${t('obDone')}</button>` : next}`);
+}
+/* "I have a program code": the code field inside the tour, with a way back. A
+   program that comes in becomes the one to train (firstProgram in data.js) and
+   the tour goes on to the style card. */
+function obCodeCard(){
+  openModal(`<h3>${t('obStartCode')}<button class="x" onclick="obClose()">✕</button></h3>
+    <div style="color:var(--dim);font-size:14px;margin:0 4px 10px">${t('tplImportHint')}</div>
+    <textarea class="codebox" id="import-code" placeholder="DVD1...."></textarea>
+    <button class="btn primary" style="margin-top:12px" onclick="doImport()">${t('tplImportBtn')}</button>
+    <button class="btn ghostbtn" onclick="V.ob=0; renderOb()">${t('askBack')}</button>`);
+  V.obCode = 1;
+  setTimeout(()=>{ const el = $('#import-code'); if(el) el.focus(); }, 50);
+}
+/* "Build my own": an empty program to fill in, and the ready ones out of the way
+   (archived, never deleted). The tour ends in its editor. */
+function obOwn(){
+  archiveReady();
+  const f = { id:uid(), name:t('folderDefault'), open:true, pinned:true };
+  S.folders.push(f);
+  V.obGo = f.id;
+  save();
+  V.ob = 1; renderOb();
 }
 
 /* moving from another phone: the data comes back from a backup code or from

@@ -20,35 +20,35 @@ function seedTemplates(fid){
     ...(ss ? { ss:true } : {}) }); /* ss links the exercise to the NEXT one as a superset */
   return [
     { id:uid(), name:'Upper A', folderId:fid, ex:[
-      tex('bench-press',4,'4-6',['smith-bench-press','db-bench-press'],'1 RIR, last set 0 RIR. Rest 3-5 min',240),
-      tex('barbell-row',3,'6-8',['chest-supported-row','seated-cable-row'],'1 RIR, last set to failure. Rest 2-3 min',180),
-      tex('incline-db-press',3,'8-10',['smith-incline-press','incline-bench-press'],'Last set to failure. Rest 2 min',120),
-      tex('close-grip-lat-pulldown',3,'10-12',['neutral-grip-lat-pulldown','pull-up'],'Last set to failure. Rest 1.5 min',90),
-      tex('cable-lateral-raise',3,'12-15',['lateral-raise','machine-lateral-raise'],'To failure. Rest 1 min',60),
-      tex('triceps-pushdown',2,'10-12',['rope-pushdown','overhead-triceps-ext'],'To failure. Rest 1 min',60) ]},
+      tex('bench-press',4,'4-6',['smith-bench-press','db-bench-press'],'Stop with 1 rep left in you, the last set all out. Rest 3-5 min',240),
+      tex('barbell-row',3,'6-8',['chest-supported-row','seated-cable-row'],'Stop with 1 rep left in you, the last set all out. Rest 2-3 min',180),
+      tex('incline-db-press',3,'8-10',['smith-incline-press','incline-bench-press'],'The last set all out. Rest 2 min',120),
+      tex('close-grip-lat-pulldown',3,'10-12',['neutral-grip-lat-pulldown','pull-up'],'The last set all out. Rest 1.5 min',90),
+      tex('cable-lateral-raise',3,'12-15',['lateral-raise','machine-lateral-raise'],'Every set all out. Rest 1 min',60),
+      tex('triceps-pushdown',2,'10-12',['rope-pushdown','overhead-triceps-ext'],'Every set all out. Rest 1 min',60) ]},
     { id:uid(), name:'Lower A', folderId:fid, ex:[
-      tex('back-squat',4,'4-6',['hack-squat','leg-press'],'1-2 RIR, never to failure. Rest 3-5 min',240),
-      tex('romanian-deadlift',3,'6-8',['db-romanian-deadlift','seated-leg-curl'],'1 RIR. Rest 2-3 min',180),
-      tex('leg-press',2,'10-12',['hack-squat','smith-squat'],'To failure. Rest 2 min',120),
-      tex('lying-leg-curl',2,'10-12',['seated-leg-curl','nordic-curl'],'To failure. Rest 1.5 min',90),
-      tex('seated-calf-raise',2,'10-15',['standing-calf-raise','calf-press'],'To failure. Rest 1 min',60),
-      tex('incline-db-curl',3,'8-12',['db-curl','preacher-curl'],'To failure. Rest 1 min',60) ]},
+      tex('back-squat',4,'4-6',['hack-squat','leg-press'],'Stop with 1-2 reps left in you, never all out. Rest 3-5 min',240),
+      tex('romanian-deadlift',3,'6-8',['db-romanian-deadlift','seated-leg-curl'],'Stop with 1 rep left in you. Rest 2-3 min',180),
+      tex('leg-press',2,'10-12',['hack-squat','smith-squat'],'Every set all out. Rest 2 min',120),
+      tex('lying-leg-curl',2,'10-12',['seated-leg-curl','nordic-curl'],'Every set all out. Rest 1.5 min',90),
+      tex('seated-calf-raise',2,'10-15',['standing-calf-raise','calf-press'],'Every set all out. Rest 1 min',60),
+      tex('incline-db-curl',3,'8-12',['db-curl','preacher-curl'],'Every set all out. Rest 1 min',60) ]},
     { id:uid(), name:'Upper B', folderId:fid, ex:[
-      tex('paused-bench-press',3,'3-5',['close-grip-bench','smith-bench-press'],'1 RIR. Rest 3 min',180),
-      tex('chest-dip',3,'6-8',['machine-dip','close-grip-bench'],'Last set to failure. Rest 2-3 min',180),
-      tex('pull-up',3,'6-8',['close-grip-lat-pulldown','lat-pulldown'],'Last set to failure. Rest 2-3 min',180),
-      tex('lateral-raise',4,'12-20',['cable-lateral-raise','machine-lateral-raise'],'To failure. Rest 1 min',60),
-      tex('face-pull',2,'15-20',['reverse-cable-fly','reverse-pec-deck'],'To failure. Rest 1 min',60),
-      tex('hammer-curl',2,'8-12',['ez-bar-curl','cable-hammer-curl'],'To failure. Rest 1 min',60) ]},
+      tex('paused-bench-press',3,'3-5',['close-grip-bench','smith-bench-press'],'Stop with 1 rep left in you. Rest 3 min',180),
+      tex('chest-dip',3,'6-8',['machine-dip','close-grip-bench'],'The last set all out. Rest 2-3 min',180),
+      tex('pull-up',3,'6-8',['close-grip-lat-pulldown','lat-pulldown'],'The last set all out. Rest 2-3 min',180),
+      tex('lateral-raise',4,'12-20',['cable-lateral-raise','machine-lateral-raise'],'Every set all out. Rest 1 min',60),
+      tex('face-pull',2,'15-20',['reverse-cable-fly','reverse-pec-deck'],'Every set all out. Rest 1 min',60),
+      tex('hammer-curl',2,'8-12',['ez-bar-curl','cable-hammer-curl'],'Every set all out. Rest 1 min',60) ]},
     { id:uid(), name:'Lower B', folderId:fid, ex:[
-      tex('tempo-squat',4,'5-6',['hack-squat','smith-squat'],'2 RIR. Rest 3 min',180),
-      tex('bulgarian-split-squat',2,'8-12',['walking-lunge','lunge'],'To failure, per leg. Rest 1.5 min',90),
-      tex('leg-press',2,'12-15',['hack-squat','goblet-squat'],'To failure. Rest 2 min',120),
-      tex('lying-leg-curl',2,'10-12',['seated-leg-curl','db-romanian-deadlift'],'To failure. Rest 1.5 min',90),
-      tex('standing-calf-raise',2,'12-20',['calf-press','seated-calf-raise'],'To failure. Rest 1 min',60),
-      tex('leg-extension',2,'12-15',null,'To failure. Rest 1 min',60),
-      tex('preacher-curl',2,'8-12',['db-preacher-curl','machine-preacher-curl'],'To failure. Rest 1 min',60,true),
-      tex('overhead-triceps-ext',2,'10-15',['cable-overhead-triceps-ext','triceps-pushdown'],'To failure. Rest 1 min',60) ]}
+      tex('tempo-squat',4,'5-6',['hack-squat','smith-squat'],'Stop with 2 reps left in you. Rest 3 min',180),
+      tex('bulgarian-split-squat',2,'8-12',['walking-lunge','lunge'],'Every set all out, per leg. Rest 1.5 min',90),
+      tex('leg-press',2,'12-15',['hack-squat','goblet-squat'],'Every set all out. Rest 2 min',120),
+      tex('lying-leg-curl',2,'10-12',['seated-leg-curl','db-romanian-deadlift'],'Every set all out. Rest 1.5 min',90),
+      tex('standing-calf-raise',2,'12-20',['calf-press','seated-calf-raise'],'Every set all out. Rest 1 min',60),
+      tex('leg-extension',2,'12-15',null,'Every set all out. Rest 1 min',60),
+      tex('preacher-curl',2,'8-12',['db-preacher-curl','machine-preacher-curl'],'Every set all out. Rest 1 min',60,true),
+      tex('overhead-triceps-ext',2,'10-15',['cable-overhead-triceps-ext','triceps-pushdown'],'Every set all out. Rest 1 min',60) ]}
   ];
 }
 /* Abs split: three place-based variants of the same job (gym cable / bars / floor).
@@ -119,17 +119,31 @@ function seedAbs(fid){
 /* plate calculator: full selectable options and the default "what my gym has" set (per unit) */
 const PLATE_OPTS = { kg:[25,20,15,10,5,2.5,1.25,0.5], lb:[45,35,25,15,10,5,2.5,1.25] };
 const PLATE_DEF  = { kg:[25,20,15,10,5,2.5,1.25],      lb:[45,35,25,10,5,2.5] };
+/* what a program holds, as one short word. The ready programs keep the one they
+   came with (seed), so "nobody changed them" can still be told later: a code on
+   a phone that has not trained sends only those to the archive. */
+function progSig(f, tpls){
+  const own = tpls.filter(tp=>tp.folderId===f.id).map(tp=>[tp.name, tp.wd||0,
+    tp.ex.map(e=>[e.k, e.n||'', e.s, e.r, (e.alts||[]).join(','), e.pnote||'', e.rt||0, e.ss?1:0,
+      e.dp||0, e.base||0, e.x2?1:0, e.bo||0, e.wave?1:0, e.lvl||0])]);
+  const str = JSON.stringify([f.name, f.free?1:0, own]);
+  let h = 5381;
+  for(let i=0; i<str.length; i++) h = ((h*33) ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
 function defaultState(){
   const fid = uid(), fid2 = uid();
+  const templates = seedTemplates(fid).concat(seedAbs(fid2));
+  const folders = [{ id:fid, name:'Upper / Lower', open:true, pinned:true },
+                   /* free = pick-by-place split: no NEXT rotation, no deload, no star */
+                   { id:fid2, name:'Abs', open:true, pinned:true, free:true }];
+  folders.forEach(f=>{ f.seed = progSig(f, templates); });
   return { unit:'kg', theme:'auto', skin:'locked', keepAwake:true, lastBackup:0, bakSnooze:0, mig13:true,
            restTarget:120, restSound:true, /* restTarget = last picked value in the editor */
            haptics:true, /* a tick under the finger when a set is checked */
            ghRepo:'', ghToken:'', ghLast:0, ghDirty:0, ghSha:'', ghPend:'', /* cloud sync - device-local, never in share codes */
            lastActive:null, /* resume snapshot of the most recently finished workout */
-           folders:[{ id:fid, name:'Upper / Lower', open:true, pinned:true },
-                    /* free = pick-by-place split: no NEXT rotation, no deload, no star */
-                    { id:fid2, name:'Abs', open:true, pinned:true, free:true }],
-           customEx:[], templates:seedTemplates(fid).concat(seedAbs(fid2)), history:[], weights:[], active:null,
+           folders, customEx:[], templates, history:[], weights:[], active:null,
            trackedLifts:[], deloads:[], mainFolder:null,
            mbase:{}, /* machine starting weight per exercise key, kg; 0 = switched off on purpose */
            goals:{}, /* tracked-lift targets per exercise key: e1RM in kg */
@@ -228,7 +242,10 @@ function hydrate(s){
     s.templates.forEach(tp=>{ tp.folderId = fid; });
   }
   s.mig13 = true;
-  s.folders.forEach(f=>{ if(typeof f.pinned==='undefined') f.pinned = true; });
+  s.folders.forEach(f=>{
+    if(typeof f.pinned==='undefined') f.pinned = true;
+    if(f.seed!==undefined && !(typeof f.seed==='string' && /^[a-z0-9]{1,13}$/.test(f.seed))) delete f.seed; /* see progSig */
+  });
   if(!Array.isArray(s.weights)) s.weights = [];
   s.weights = s.weights.filter(x=>x && typeof x.kg==='number' && x.kg>0 && typeof x.date==='string');
   s.weights.forEach(fixId);

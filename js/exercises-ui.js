@@ -14,6 +14,7 @@ function closeModal(){
   $('#modal').classList.remove('show');
   V.pickerCb = null;
   V.ask = null; /* a question dismissed by the backdrop is answered "no" */
+  V.obCode = 0; /* the tour's code card is closed: a code from now on is an ordinary one */
 }
 function openPicker(cb){
   V.pickerCb = cb; V.pickerQ='';

@@ -249,6 +249,27 @@ function bakFacts(s){
   const ts = h.map(w=>Date.parse(w.date)).filter(x=>!isNaN(x));
   return { n:h.length, last: ts.length ? new Date(Math.max(...ts)).toISOString() : null };
 }
+/* a program from a code, pinned. The star is fixed first: a program coming in
+   must not take the main role just by sitting first. */
+function importFolder(name, free){
+  pinMain();
+  const f = { id:uid(), name:String(name||t('folderDefault')).slice(0,60), open:true, pinned:true, ...(free?{free:true}:{}) };
+  S.folders.push(f);
+  return f;
+}
+/* the first program of a phone that has not trained: the one to train. The
+   ready programs nobody changed step aside (archiveReady), and Home shows its
+   first workout as NEXT. From the tour's code card the tour goes on, and the
+   message waits for Home, where nothing of the tour is under it. */
+function firstProgram(f, msg){
+  const tour = V.obCode; /* closeModal() clears it */
+  archiveReady(f);
+  if(mainPool().includes(f)) S.mainFolder = f.id;
+  save(); scheduleCloudSync(); closeModal();
+  go('home');
+  if(tour){ V.obToast = msg; V.ob = 1; renderOb(); }
+  else toast(msg);
+}
 function doImport(){
   try{ doImportInner(); }catch(e){ toast(t('codeBad')); } /* a hostile payload gets a toast, never a stuck modal */
 }
@@ -257,18 +278,34 @@ function doImportInner(){
   const d = decodeShare(code);
   if(!d || !d.t){ toast(t('codeBad')); return; }
   if(d.t==='tpl' && Array.isArray(d.ex)){
+    /* a phone that has not trained yet: this workout is the one to train, so
+       it gets a program of its own, the same as a program code */
+    if(!S.history.length){
+      const f = importFolder(d.name, false);
+      firstProgram(f, t('tplImported',{n:importTplPayload(d, f.id).name}));
+      return;
+    }
     const tpl = importTplPayload(d, null);
     save(); closeModal();
     go('program');
     toast(t('tplImported',{n:tpl.name}));
   }else if(d.t==='folder' && Array.isArray(d.tpls)){
-    pinMain();
-    const f = { id:uid(), name:String(d.name||t('folderDefault')).slice(0,60), open:true, pinned:true, ...(d.free?{free:true}:{}) };
-    S.folders.push(f);
+    const f = importFolder(d.name, !!d.free);
     d.tpls.forEach(x=>importTplPayload(x, f.id));
-    save(); closeModal();
-    go('program');
-    toast(t('folderImported',{n:f.name}));
+    const done = t('folderImported',{n:f.name});
+    if(!S.history.length){ firstProgram(f, done); return; }
+    save(); scheduleCloudSync(); closeModal();
+    if(!mainPool().includes(f)){ go('program'); toast(done); return; } /* pick-by-place: never the main one */
+    /* a phone with workouts: one question, the program just added or the one
+       trained until now. Yes puts it first on Home, where the main one belongs. */
+    ask(t('impMainQ'), t('yes'), ()=>{
+      S.mainFolder = f.id;
+      S.folders.splice(S.folders.indexOf(f), 1);
+      S.folders.unshift(f);
+      save(); scheduleCloudSync();
+      go('home');
+      toast(t('mainSet',{n:f.name}));
+    }, { no:{ label:t('impKeep'), fn:()=>{ go('program'); toast(done); } } });
   }else if(d.t==='bak' && d.s && typeof d.s==='object'){
     const f = bakFacts(d.s);
     const holds = f.n ? t('codeHolds', { n:f.n, d:fmtDateY(f.last) }) : t('codeHoldsNone');

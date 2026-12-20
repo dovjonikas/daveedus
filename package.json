@@ -1,6 +1,6 @@
 {
   "name": "daveedus",
-  "version": "2.38.1",
+  "version": "2.39.0",
   "private": true,
   "description": "Workout tracker PWA - plain HTML/CSS/JS, no build step, no dependencies",
   "license": "MIT",

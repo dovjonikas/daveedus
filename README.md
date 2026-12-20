@@ -46,6 +46,8 @@ After that it runs full screen, works offline and updates itself. On a new phone
 
 ## Features
 
+The first screen asks how you want to start: with a program code someone sent you, with a ready program (Upper / Lower with four workouts, and Abs), or with an empty program you build yourself. A code on a new phone becomes the program you train, and the ready programs you never touched go to the archive. A short tour follows: last time's numbers, typing a new weight, swapping an exercise.
+
 Settings starts with a row called "How it works": every feature as a short loop, with a sentence or two on what to tap. The last item in an exercise's ⋯ menu opens the same screen.
 
 ### Logging
@@ -56,9 +58,10 @@ Settings starts with a row called "How it works": every feature as a short loop,
 - The finish sheet is the same every time: what you did, each lift's top set, and any new record.
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
 - Drop sets, supersets, plate calculator, bodyweight exercises, kg or lb.
+- An exercise's ⋯ menu keeps the everyday things first: swap, plate calculator, superset, remove. Drop sets, waves, back-off sets and max tests sit under More, each with one line on what it does. Whatever is on for that exercise shows at the top.
 - Two dumbbells: type the weight of one and both are counted. A machine's own weight is typed once, and after that only the plates you add. The first time either one comes up, one line on the card says what the small button is for.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.
-- Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps, in the plan colour. Switch it on from the exercise menu mid-workout or in the editor. A back-off you type yourself is left alone.
+- Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps, in the plan colour. Switch it on under More in the exercise menu mid-workout, or in the editor. A back-off you type yourself is left alone.
 - Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
 - A light haptic tick when you confirm a set (can be turned off in Settings). Notes stay folded behind a button until you need one.
 - Finished too early? The summary has a button to keep going.
@@ -69,7 +72,7 @@ Settings starts with a row called "How it works": every feature as a short loop,
 - Estimated 1RM trend for each lift, with a margin so normal session-to-session noise isn't read as a trend.
 - Tracked lifts with goals. A projected date is shown only when the trend is actually going up.
 - Stall detection, with an optional wave to get a lift moving again: the classic 5-4-3-6, or a 5-4-3-1 top-set wave where the week-4 single decides the next round (RPE 9 or easier moves it up, harder repeats it). A wave belongs to one workout, so the same lift in another workout keeps its own progression.
-- Deload suggestions based on performance and weeks of training, or a fixed reminder every 6, 7 or 8 weeks.
+- Deload suggestions based on performance and weeks of training, or a fixed reminder every 6, 7 or 8 weeks. The Deload button on Home shows up once a deload can mean something: after one full round of the main program, or three weeks of training.
 - Lower suggested weights after a break, building back up over a few sessions.
 - Progress per workout and weekly sets per muscle.
 - Rep records count the heaviest weight for that many reps or more, so the table never contradicts itself. Bodyweight lifts are judged by the weight you add, not by what the scale said that day.
@@ -82,7 +85,8 @@ Settings starts with a row called "How it works": every feature as a short loop,
 - Level ladders for bodyweight exercises, e.g. knee raise up to toes-to-bar.
 - Compare programs side by side.
 - Archive old programs and reorder the rest.
-- Share a program as a short code ([format](docs/SHARE-CODES.md)).
+- Share a program as a short code ([format](docs/SHARE-CODES.md)). On a phone that already has workouts, an imported program asks once whether it should be the main one.
+- The ready programs' notes use plain words, like "Stop with 1 rep left in you, the last set all out", not RIR.
 
 ## Your data
 
@@ -131,7 +135,7 @@ js/history.js           History, body weight, plate calculator
 js/settings.js          Settings
 js/howto.js             How it works: the demos, also used by the tour, and the one-time tips
 js/data.js              Share and backup codes, CSV, cloud sync
-js/boot.js              Startup and the first-launch tour
+js/boot.js              Startup, the first screen and the short tour
 test/                   Tests and the sandbox harness
 docs/                   Research notes
 sw.js                   Service worker

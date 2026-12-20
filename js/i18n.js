@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.38.1'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.39.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -15,7 +15,7 @@ const T = {
   today:'today', yesterday:'yesterday', daysAgo:'{n} days ago', never:'not done yet',
   statWeek:'this week', statTotal:'total',
   homeContinue:'Continue workout',
-  homeTemplates:'My templates',
+  homeTemplates:'My workouts',
   woFinish:'FINISH', woElapsed:'DURATION',
   woCancel:'Cancel workout', woCancelConfirm:'Cancel workout? Entered data will not be saved.',
   woSwitchConfirm:'Another workout is in progress. Discard it and start a new one?',
@@ -237,6 +237,16 @@ const T = {
   waveChipHint:"This week's weight in the wave. Tap to fill in the sets.",
   waveNextRound:'{n}: new wave round, base {w}',
   obwT:'Welcome', obwB:'You log your sets and the app keeps the numbers. It works without internet, and everything stays on your phone.',
+  obStartQ:'How do you want to start?',
+  obStartCode:'I have a program code', obStartCodeB:'A program someone sent you.',
+  obStartReady:'Use a ready program', obStartReadyB:'Upper / Lower with four workouts, and Abs.',
+  obStartOwn:'Build my own', obStartOwnB:'An empty program you fill in yourself.',
+  obStyleB:'Pick how the app looks. You can change it later in Settings.',
+  obHowWhere:'Every other feature is explained in Settings, under How it works.',
+  impMainQ:'Make it your main program?', yes:'Yes', impKeep:'Keep the current one',
+  moreBtn:'More', moreDropB:'A lighter set right after a hard one, with no rest.',
+  moreWaveB:'Four weeks of fewer reps and more weight, for a lift that stopped going up.',
+  moreBoB:'One heavy set first, then the rest a little lighter.', moreMaxB:'Three tries to find the most you can lift once.',
   ob1T:"Last time's numbers", ob1B:'The grey numbers are what you did last time. If you did the same, tap the check.',
   ob2T:'Changing the weight', ob2B:'If you lifted more or less, type over the grey number and tap the check.',
   ob4T:'Swapping an exercise', ob4B:'If the bench is taken, open ⋯ and pick another exercise. Each one keeps its own numbers.',
