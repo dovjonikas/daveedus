@@ -60,6 +60,7 @@ function render(){
   else if(V.screen==='woprog')   el.innerHTML = htmlWoProg();
   else if(V.screen==='progcmp')  el.innerHTML = htmlProgCmp();
   else if(V.screen==='settings') el.innerHTML = htmlSettings();
+  else if(V.screen==='how')      el.innerHTML = htmlHow();
   syncWakeLock();
 }
 function renderTopbar(){
@@ -97,6 +98,8 @@ function renderTopbar(){
     h = `<button class="iconbtn" onclick="go(V.progFrom||'home')">‹</button><h1>${d?esc(d.name):''}</h1>`;
   }else if(V.screen==='progcmp'){
     h = `<button class="iconbtn" onclick="go('program')">‹</button><h1>${t('cmpTitle')}</h1>`;
+  }else if(V.screen==='how'){
+    h = `<button class="iconbtn" onclick="closeHow()">‹</button><h1>${t('howTitle')}</h1>`;
   }else{
     const titles = { home:'Daveedus', program:t('tabProgram'), exercises:t('tabExercises'),
                      history:t('tabHistory'), settings:t('tabSettings') };
@@ -143,9 +146,11 @@ const ACT_ICONS = {
   more:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>',
   star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6L12 16.8 6.6 19.7l1.1-6L3.2 9.4l6.1-.8z"/></svg>',
-  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>'
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>',
+  help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.4-2.6 3.9"/><path d="M12 17.2v.1"/></svg>'
 };
 function renderTabbar(){
+  const on = V.screen==='how' ? howBack() : V.screen; /* How it works belongs to the screen it was opened from */
   const tabs = [
     ['home', t('tabHome'), ['home','workout','woprog']],
     ['program', t('tabProgram'), ['program','splitview','tpledit','progcmp']],
@@ -154,6 +159,6 @@ function renderTabbar(){
     ['settings', t('tabSettings'), ['settings']]
   ];
   $('#tabinner').innerHTML = tabs.map(([id,lb,grp]) =>
-    `<button class="${grp.includes(V.screen)?'on':''}" onclick="go('${id}')">${TAB_ICONS[id]}${lb}</button>`).join('');
+    `<button class="${grp.includes(on)?'on':''}" onclick="go('${id}')">${TAB_ICONS[id]}${lb}</button>`).join('');
 }
 

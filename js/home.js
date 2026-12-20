@@ -18,9 +18,7 @@ function isStandalone(){
   return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
 }
 function htmlHome(){
-  const dateStr = new Date().toLocaleDateString(uiLocale(),
-    { weekday:'long', month:'long', day:'numeric' });
-  let h = `<div class="hero"><div class="date">${esc(dateStr)}</div>${syncPillHtml()}</div>`;
+  let h = `<div class="hero"><div class="date">${todayTxt()}</div>${syncPillHtml()}</div>`;
   /* browser tab on a phone: nudge once toward Add to Home Screen */
   const iosB = /iPhone|iPad|iPod/.test(navigator.userAgent), andB = /Android/.test(navigator.userAgent);
   if(!S.a2hsOff && !isStandalone() && (iosB || andB)){

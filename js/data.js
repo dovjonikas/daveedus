@@ -44,7 +44,7 @@ function bakPayload(){
     goals:S.goals, dlEvery:S.dlEvery, waves:S.waves,
     /* the quiet bookkeeping too, so a restore does not re-nag every snoozed card */
     lastActive:S.lastActive, lastBackup:S.lastBackup, bakSnooze:S.bakSnooze,
-    stallSnooze:S.stallSnooze, dlSnooze:S.dlSnooze, dlaSnooze:S.dlaSnooze, a2hsOff:S.a2hsOff } };
+    stallSnooze:S.stallSnooze, dlSnooze:S.dlSnooze, dlaSnooze:S.dlaSnooze, a2hsOff:S.a2hsOff, tips:S.tips } };
 }
 function copyBackup(){
   S.lastBackup = Date.now();

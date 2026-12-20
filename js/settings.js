@@ -7,6 +7,7 @@
 /* ======================= SETTINGS ======================= */
 function htmlSettings(){
   return `<div style="height:8px"></div>
+  <button class="card howlink" onclick="openHow('settings')">${ACT_ICONS.help}<span>${t('howTitle')}</span>${ACT_ICONS.chevron}</button>
   <div class="card">
     <div class="setline">
       <span class="lb">${t('setUnit')}</span>

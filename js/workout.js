@@ -189,20 +189,24 @@ function lvlGo(xi, li){
   save(); render();
   toast(t('lvlSetToast',{n:'L'+(li+1)+' · '+ex.name}));
 }
+/* one row of that menu; the demos in howto.js draw the same row with no action */
+function menuRow(cls, icon, label, action){
+  return `<button class="swapitem ${cls}"${action?` onclick="closeModal();${action}"`:''}>
+       <span class="mi">${icon}</span><span class="sn">${label}</span></button>`;
+}
 function openExMenu(xi){
   const ex = S.active.exercises[xi];
   if(!ex) return;
   const notLast = xi < S.active.exercises.length-1;
   const bw = isBwEx(ex.k);
-  const item = (cls, icon, label, action) =>
-    `<button class="swapitem ${cls}" onclick="closeModal();${action}">
-       <span class="mi">${icon}</span><span class="sn">${label}</span></button>`;
+  const item = menuRow, how = item('', ACT_ICONS.help, t('howTitle'), "openHow('workout')");
   /* a max card is a measurement: plates and remove, nothing that plans training */
   if(ex.max){
     openModal(`<h3>${esc(ex.name)} · ${t('maxBadge')}<button class="x" onclick="closeModal()">✕</button></h3>
       <div class="swaplist">
         ${bw?'':item('', ACT_ICONS.plates, t('plates'), `openPlates(${xi})`)}
         ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `removeWorkoutEx(${xi})`)}
+        ${how}
       </div>`);
     return;
   }
@@ -216,6 +220,7 @@ function openExMenu(xi){
       ${isTimeEx(ex.k)?'':item('', ACT_ICONS.star, t('maxBtn'), `addMaxCard(${xi})`)}
       ${notLast?item(ex.ss?'on':'', ACT_ICONS.link, t('superset'), `toggleWoSS(${xi})`):''}
       ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `askRemoveEx(${xi})`)}
+      ${how}
     </div>`);
 }
 function onBwInput(xi,v){
@@ -934,6 +939,7 @@ function htmlWorkout(){
   const outlined = new Set(activeId ? [activeId] : []);
   const actIdx = S.active.exercises.findIndex(e=>e.id===activeId);
   if(actIdx>=0){ const [ga,gb] = ssGroup(actIdx); for(let j=ga;j<=gb;j++) outlined.add(S.active.exercises[j].id); }
+  const tip = tipNow();
   h += S.active.exercises.map((ex,xi)=>{
     /* ghost suggestion: an extra exercise from LAST session, faded and inert -
        tap to bring it into today's workout, ignore it and it's gone next time */
@@ -956,12 +962,11 @@ function htmlWorkout(){
     const firstNotDone = ex.sets.findIndex(s=>!s.done); /* -1 = all done */
     const wcol = bw ? t('woAddCol') : unitL();
     /* pair-of-dumbbells toggle lives right in the column header - one tap, no menus */
-    const equip = (exInfo(ex.k)||{}).e;
-    const x2chip = (!bw && !tm && equip==='dumbbell')
-      ? ` <button class="x2chip${isX2(ex)?' on':''}" onclick="toggleX2(${xi})" aria-label="${t('x2Label')}">×2</button>` : '';
+    const x2chip = hasX2(ex)
+      ? ` <button class="x2chip${isX2(ex)?' on':''}" onclick="toggleX2(${xi})" aria-label="${t('x2Label')}" aria-pressed="${isX2(ex)}">×2</button>` : '';
     /* machine starting weight: enter it once, then log only the plates YOU add */
-    const baseChip = (!bw && !tm && (equip==='machine' || equip==='cable'))
-      ? ` <button class="x2chip${ex.base?' on':''}" onclick="openBaseEdit(${xi})" aria-label="${t('baseLabel')}">+${ex.base?fmtW(kg2u(ex.base)):unitL()}</button>` : '';
+    const baseChip = hasBase(ex)
+      ? ` <button class="x2chip ${ex.base?'on':'word'}" onclick="openBaseEdit(${xi})" aria-label="${t('baseLabel')}">${ex.base?'+'+fmtW(kg2u(ex.base)):t('baseChip')}</button>` : '';
     /* the D column exists only while it's needed (D+ enabled or drop rows present) -
        otherwise the grid is 5 columns and the check button sits flush at the edge */
     const dropCol = !mx && (!!ex.dropUi || ex.sets.some(s=>s.drop));
@@ -1050,7 +1055,7 @@ function htmlWorkout(){
           oninput="${ex.notePerm?`setPnote(${xi},this.value)`:`onNoteInput(${xi},this.value)`}">
         <button class="noteperm${ex.notePerm?' on':''}" onclick="toggleNoteMode(${xi})" aria-label="${t('woNotePermToggle')}">${ACT_ICONS.pin}</button>
       </div>`}
-      ${bwField}${hdr}${rows}
+      ${bwField}${hdr}${tip && tip.xi===xi ? tipHtml(tip.id) : ''}${rows}
       <div class="setctl">
         <button onclick="addSet(${xi})">${mx?t('maxAdd'):t('woAddSet')}</button>
         <button onclick="removeSet(${xi})">${mx?t('maxRemove'):t('woRemoveSet')}</button>
@@ -1073,22 +1078,40 @@ function openBaseEdit(xi){
     <div class="pvsub" style="margin-bottom:12px">${t('baseLabel')}</div>
     <div style="display:flex;align-items:center;gap:10px">
       <input id="base-in" type="text" inputmode="decimal" class="nameinput" style="flex:1;text-align:center;font-weight:700;font-size:18px"
-        value="${ex.base?esc(fmtW(kg2u(ex.base))):''}" placeholder="0" onfocus="this.select()">
+        value="${ex.base?esc(fmtW(kg2u(ex.base))):''}" placeholder="0" onfocus="this.select()" oninput="updBaseSum(${xi})">
       <span style="font-weight:700;color:var(--dim)">${unitL()}</span>
     </div>
-    <div style="font-size:12px;color:var(--ghost);line-height:1.5;margin-top:12px">${t('baseHint')}</div>
+    <div class="sumline" id="base-sum">${baseSumTxt(xi, kg2u(ex.base))}</div>
+    <div style="font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px">${t('baseHint')}</div>
     <button class="btn primary" style="margin-top:14px" onclick="saveBase(${xi})">${ACT_ICONS.check} ${t('saveDone')}</button>`);
   setTimeout(()=>{ const i=$('#base-in'); if(i) i.focus(); }, 60);
+}
+function baseKg(v){ const n = parseNum(v); return n>0 ? Math.min(500, Math.round(u2kg(n)*1e6)/1e6) : 0; } /* 45 lb stays 45 lb */
+/* what the starting weight does, live under the field: added to the next set's
+   weight as the card will show it, or to an example while there is none */
+function baseSumTxt(xi, v){
+  const ex = S.active && S.active.exercises[xi];
+  const base = baseKg(v);
+  if(!ex || !base) return '';
+  const work = workSets(ex), s = work.find(x=>!x.done) || work[work.length-1];
+  const w = s ? setNow({ ...ex, base }, ex.sets.indexOf(s)).w : NaN;
+  if(w > 0) return loadSumTxt(ex.k, kg2u(base), w);
+  const eg = (exInfo(ex.k)||{}).pl ? [80,180] : [40,90];
+  return t('sumEg', { x:loadSumTxt(ex.k, kg2u(base), eg[S.unit==='lb' ? 1 : 0]) });
+}
+function updBaseSum(xi){
+  const el = $('#base-sum');
+  if(el) el.textContent = baseSumTxt(xi, $('#base-in').value);
 }
 function saveBase(xi){
   const ex = S.active.exercises[xi];
   if(!ex) return;
-  const v = parseNum(($('#base-in')||{}).value);
-  const kg = (!isNaN(v) && v>0) ? Math.min(500, Math.round(u2kg(v)*1e6)/1e6) : 0; /* 45 lb stays 45 lb */
+  const kg = baseKg(($('#base-in')||{}).value);
   if(kg) ex.base = kg; else delete ex.base;
   /* remembered per MACHINE (0 = switched off on purpose - history stops suggesting it) */
   if(!S.mbase) S.mbase = {};
   S.mbase[ex.k] = kg;
+  S.tips.base = 1; /* the sheet said what it is */
   /* the template slot mirrors it only while it points at this same exercise -
      saving while performing an alternative must not touch the planned machine */
   const te = tplEntryFor(ex);
@@ -1781,12 +1804,17 @@ function updateExDone(ex){
 /* the x2 flag only counts while the performed variant is actually a dumbbell move -
    a slot can be flagged and still swap to a barbell alternative unaffected */
 function isX2(ex){ return !!ex.x2 && (exInfo(ex.k)||{}).e==='dumbbell'; }
+/* which lifts have the ×2 chip, and which the machine's starting weight */
+function hasX2(ex){ return !isBwEx(ex.k) && !isTimeEx(ex.k) && (exInfo(ex.k)||{}).e==='dumbbell'; }
+function hasBase(ex){ return !isBwEx(ex.k) && !isTimeEx(ex.k) && ['machine','cable'].includes((exInfo(ex.k)||{}).e); }
 function toggleX2(xi){
   const ex = S.active.exercises[xi];
   ex.x2 = !ex.x2;
   const te = tplEntryFor(ex);
-  if(te){ if(ex.x2) te.x2 = true; else delete te.x2; }
+  if(te){ if(ex.x2) te.x2 = true; else delete te.x2; scheduleCloudSync(); }
+  S.tips.x2 = 1;
   save(); render();
+  toast(t(ex.x2 ? 'x2On' : 'x2Off'));
 }
 function toggleSet(xi,si){
   const ex = S.active.exercises[xi];

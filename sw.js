@@ -1,14 +1,14 @@
 /* Daveedus service worker - offline-first app shell.
    A release is one cache: filled in one go at install, served as it is, and
    replaced whole by the next release (a new CACHE name). */
-const CACHE = 'daveedus-v2.37.0';
+const CACHE = 'daveedus-v2.38.0';
 const PREFIX = 'daveedus-'; /* Dienius lives on the same origin - its caches are not ours to delete */
 const ASSETS = [
   './', './index.html', './css/style.css',
   './js/exercises.js', './js/i18n.js', './js/util.js', './js/state.js',
   './js/ui.js', './js/home.js', './js/deload.js', './js/workout.js',
   './js/program.js', './js/exercises-ui.js', './js/stats.js', './js/history.js',
-  './js/settings.js', './js/data.js', './js/boot.js',
+  './js/settings.js', './js/howto.js', './js/data.js', './js/boot.js',
   './manifest.webmanifest',
   './fonts/archivo-latin.woff2', './fonts/archivo-latin-ext.woff2',
   './icons/favicon.png', './icons/pwa-icon.png', './icons/splash-icon.png',

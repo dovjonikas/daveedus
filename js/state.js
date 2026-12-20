@@ -71,12 +71,12 @@ function seedAbs(fid){
     lv('hollow-hold',3,'20-30','Hollow Hold (one leg)'),
     lv('hollow-hold',3,'30-45'),
     lv('hollow-rocks',3,'20-30') ];
-  const raiseNote = "Shoulders down first - 'bend the bar', zero swing. 2-3 s lowering. Top of the range on all sets, 2 sessions in a row -> next level.";
-  const hollowNote = 'Lower back PRESSED into the floor. The moment it lifts, the set is over - stop counting there.';
+  const raiseNote = 'Pull the shoulders down first and do not swing. Lower the legs for 2-3 seconds. Reach the top of the range on all sets, two workouts in a row, and the next level comes up.';
+  const hollowNote = 'Press the lower back into the floor. When it lifts, the set is over, so stop counting there.';
   return [
     { id:uid(), name:'Abs · Gym', folderId:fid, ex:[
       ex('cable-crunch',3,'10-15',{ alts:['machine-crunch'], dp:2.5, rt:90,
-        pnote:'The bench press for abs: round the back, hips fixed, elbows to the thighs - pull with the abs, not the arms. 3×15 clean twice in a row -> +2.5 kg, back to 10.' }),
+        pnote:'Keep the hips still, round the back and bring the elbows to the thighs. The arms only hold the rope. After two workouts with 3×15 add 2.5 kg and go back to 10 reps.' }),
       lad(raise,0,{ rt:90, pnote:raiseNote }),
       lad([
         lv('ab-wheel',3,'6-8','Ab Wheel (half)'),
@@ -84,36 +84,36 @@ function seedAbs(fid){
         lv('ab-wheel',3,'6-8','Ab Wheel (2 s pause)'),
         lv('ab-wheel',3,'5-8','Ab Wheel (standing)') ],0,
         { alts:['hollow-hold'], rt:90,
-          pnote:'Brace, tuck the pelvis, roll only as far as the back stays flat. Back arches or hips sag -> the set is over.' }),
+          pnote:'Tighten the abs and tuck the pelvis. Roll out only as far as the back stays flat. When the back arches or the hips sag, the set is over.' }),
       ex('pallof-press',2,'10-12',{ rt:60,
-        pnote:'Per side. Stand side-on to the cable, press straight out and resist the turn. Easy two sessions -> +2.5 kg or a step further out.' }) ]},
+        pnote:'Per side. Stand sideways to the cable, press straight out and do not let it turn you. When it feels easy two workouts in a row, add 2.5 kg or stand a step further out.' }) ]},
     { id:uid(), name:'Abs · Bar', folderId:fid, ex:[
       lad(raise,0,{ rt:90, pnote:raiseNote }),
       ex('oblique-knee-raise',2,'8-12',{ rt:60,
-        pnote:'Per side - knees up and across, alternate. Slow, packed shoulders, zero swing. 2 sets on purpose: oblique strength without a wider waist.' }),
+        pnote:'Per side. Bring the knees up and across, one side and then the other. Go slowly, keep the shoulders down and do not swing. Two sets are enough here.' }),
       lad([
         lv('l-sit',3,'10-15','L-Sit (tuck)'),
         lv('l-sit',3,'10-15','L-Sit (one leg)'),
         lv('l-sit',3,'15-20','L-Sit (knees to chest)'),
         lv('l-sit',3,'10-15') ],0,
-        { rt:90, pnote:'Dip bars: arms locked, shoulders pressed down, toes pointed. Only clean seconds count - sagging ends the set.' }),
+        { rt:90, pnote:'On the dip bars, with straight arms, shoulders pressed down and toes pointed. When you start to sag, the set is over.' }),
       lad(hollow,0,{ rt:60, pnote:hollowNote }) ]},
     { id:uid(), name:'Abs · Home', folderId:fid, ex:[
       ex('ab-crunch',3,'10-15',{ alts:['sit-up'], rt:60,
-        pnote:'Backpack with books held behind the head. 3×15 clean twice in a row -> add a book, back to 10. Slow up, slower down.' }),
+        pnote:'Hold a backpack with books behind the head. Go up slowly and come down even slower. After two workouts with 3×15 add a book and go back to 10 reps.' }),
       lad([
         lv('lying-leg-raise',3,'10-15','Lying Knee Raise'),
         lv('lying-leg-raise',3,'8-12'),
         lv('reverse-crunch',3,'8-12','Leg Raise + Hip Lift'),
         lv('reverse-crunch',3,'6-10','Hip Lift (3 s down)') ],0,
-        { rt:60, pnote:'Lower back stays pinned - legs go only as low as that allows. 2-3 s lowering beats extra reps.' }),
+        { rt:60, pnote:'Keep the lower back on the floor and lower the legs only as far as it stays there. Take 2-3 seconds on the way down.' }),
       lad(hollow,0,{ rt:60, pnote:hollowNote }),
       lad([
         lv('side-plank',3,'20-30','Side Plank (knees)'),
         lv('side-plank',3,'30-45'),
         lv('side-plank',3,'20-30','Side Plank (leg raised)') ],0,
         { alts:['plank'], rt:60,
-          pnote:'Per side. Hips high, one straight line, top shoulder stacked. Holds only, no load - keeps the waist tight, not wide.' }) ]}
+          pnote:'Per side. Hips high, body in one straight line, top shoulder right above the other one. You do not need extra weight here.' }) ]}
   ];
 }
 /* plate calculator: full selectable options and the default "what my gym has" set (per unit) */
@@ -138,6 +138,7 @@ function defaultState(){
            dlEvery:0, dlSnooze:0, /* calendar deload reminder: every N weeks; snoozed-until ts */
            dlaSnooze:0, /* passive deload advisor: snoozed-until ts */
            onboarded:0, a2hsOff:0, /* one-time first-launch intro / install-hint dismissal */
+           tips:{}, /* one-time tips on the workout card that were closed or outgrown: { x2:1, base:1 } */
            plates:{ kg:PLATE_DEF.kg.slice(), lb:PLATE_DEF.lb.slice() } };
 }
 /* validate + migrate a raw state object; returns null if unusable.
@@ -295,6 +296,9 @@ function hydrate(s){
   if(typeof s.dlEvery!=='number' || !(s.dlEvery>=0 && s.dlEvery<=16)) s.dlEvery = 0;
   if(typeof s.dlSnooze!=='number') s.dlSnooze = 0;
   if(typeof s.dlaSnooze!=='number') s.dlaSnooze = 0;
+  const tips = s.tips && typeof s.tips==='object' ? s.tips : {};
+  s.tips = {};
+  for(const k of ['x2','base']) if(tips[k]) s.tips[k] = 1;
   return Object.assign(defaultState(), s);
 }
 let LS_OK = false; /* did localStorage contain valid data at boot? */
@@ -398,6 +402,7 @@ const V = { screen:'home', editTpl:null, viewFolder:null, exDetail:null, expande
             progOrder:false, movedFolder:null, /* Programs reorder mode; the program just moved */
             histLimit:20, histQ:'', wkvol:0, /* weekly sets view: weeks back (0 = this week) */
             progTpl:null, progFrom:null, /* per-workout progress screen: which template, and where back goes */
+            how:null, howFrom:'settings', howY:0, /* How it works: the open row, and where back goes */
             /* per-chart period state: p = 'w'|'m'|'y'|'c' (charts), days|'all'|'c' (muscle/bw);
                f/t = custom from-to as yyyy-mm-dd */
             cp:{ wk:{p:'w',f:'',t:''}, vol:{p:'w',f:'',t:''},

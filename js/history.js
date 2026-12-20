@@ -549,6 +549,12 @@ function renderPlatesSeg(){
   el.innerHTML = plateBars().concat(0).map(b=>
     `<button class="${V.plateBar===b?'on':''}" onclick="V.plateBar=${b};renderPlatesSeg();renderPlates()">${b ? b+' '+unitL() : t('platesNoBar')}</button>`).join('');
 }
+/* "Per side: 40 kg", and the plates that make it */
+function sidePlatesHtml(side, used){
+  return `<div style="font-size:13px;color:var(--dim);font-weight:600;margin-bottom:8px">${t('platesSide')}: ${fmtW(side)} ${unitL()}</div>` + (used.length
+    ? `<div style="font-size:24px;font-weight:800;color:var(--accent-soft)">${used.map(fmtW).join(' + ')}</div>`
+    : `<div style="font-size:16px;font-weight:700">${t('platesEmpty')}</div>`);
+}
 function renderPlates(){
   const out = $('#pl-out');
   if(!out) return;
@@ -560,10 +566,7 @@ function renderPlates(){
   const side = (w - V.plateBar)/2;
   if(side <= 0){ out.innerHTML = `<div class="empty" style="padding:12px">${t('platesEmpty')} (${V.plateBar} ${unitL()})</div>`; return; }
   const { used, rem } = platesFor(side, plateSet());
-  let html = `<div style="font-size:13px;color:var(--dim);font-weight:600;margin-bottom:8px">${t('platesSide')} - ${fmtW(side)} ${unitL()}:</div>`;
-  html += used.length
-    ? `<div style="font-size:24px;font-weight:800;color:var(--accent-soft)">${used.map(fmtW).join(' + ')}</div>`
-    : `<div style="font-size:16px;font-weight:700">${t('platesEmpty')}</div>`;
+  let html = sidePlatesHtml(side, used);
   if(rem > 0) html += `<div style="margin-top:8px;font-size:13px;color:var(--orange);font-weight:600">${t('platesRem',{n:fmtW(rem), u:unitL()})}</div>`;
   out.innerHTML = html;
 }

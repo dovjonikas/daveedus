@@ -1,5 +1,7 @@
 /* Daveedus - built-in exercise database.
-   g = muscle group key, e = equipment key. Names use standard gym terminology. */
+   g = muscle group key, e = equipment key. Names use standard gym terminology.
+   pl = a machine you load with plates, and what stands empty: a 'sled' or the
+   'machine' itself (a pin stack or a cable has none). */
 'use strict';
 
 const EX_GROUPS = ['chest','back','shoulders','biceps','triceps','forearms',
@@ -19,8 +21,8 @@ const EX_DB = [
   { id:'pec-deck',               n:'Pec Deck',                    g:'chest', e:'machine' },
   { id:'machine-chest-press',    n:'Machine Chest Press',         g:'chest', e:'machine' },
   { id:'machine-incline-press',  n:'Machine Incline Press',       g:'chest', e:'machine' },
-  { id:'smith-incline-press',    n:'Smith Incline Press',         g:'chest', e:'machine' },
-  { id:'smith-bench-press',      n:'Smith Bench Press',           g:'chest', e:'machine' },
+  { id:'smith-incline-press',    n:'Smith Incline Press',         g:'chest', e:'machine', pl:'machine' },
+  { id:'smith-bench-press',      n:'Smith Bench Press',           g:'chest', e:'machine', pl:'machine' },
   { id:'paused-bench-press',     n:'Paused Bench Press',          g:'chest', e:'barbell' },
   { id:'push-up',                n:'Push-Up',                     g:'chest', e:'bodyweight' },
   { id:'chest-dip',              n:'Chest Dip',                   g:'chest', e:'bodyweight' },
@@ -59,7 +61,7 @@ const EX_DB = [
   { id:'underhand-row',            n:'Underhand Barbell Row',        g:'back', e:'barbell' },
   { id:'single-arm-lat-pulldown',  n:'Single-Arm Lat Pulldown',      g:'back', e:'cable' },
   { id:'machine-pulldown',         n:'Machine Lat Pulldown',         g:'back', e:'machine' },
-  { id:'chest-supported-t-bar-row', n:'Chest-Supported T-Bar Row',    g:'back', e:'machine' },
+  { id:'chest-supported-t-bar-row', n:'Chest-Supported T-Bar Row',    g:'back', e:'machine', pl:'machine' },
   { id:'deficit-deadlift',         n:'Deficit Deadlift',             g:'back', e:'barbell' },
   { id:'machine-back-extension',   n:'Back Extension (Machine)',     g:'back', e:'machine' },
   /* ------- shoulders ------- */
@@ -67,7 +69,7 @@ const EX_DB = [
   { id:'seated-db-press',        n:'Seated Dumbbell Press',       g:'shoulders', e:'dumbbell' },
   { id:'arnold-press',           n:'Arnold Press',                g:'shoulders', e:'dumbbell' },
   { id:'machine-shoulder-press', n:'Machine Shoulder Press',      g:'shoulders', e:'machine' },
-  { id:'smith-overhead-press',   n:'Smith Overhead Press',        g:'shoulders', e:'machine' },
+  { id:'smith-overhead-press',   n:'Smith Overhead Press',        g:'shoulders', e:'machine', pl:'machine' },
   { id:'lateral-raise',          n:'Dumbbell Lateral Raise',      g:'shoulders', e:'dumbbell' },
   { id:'cable-lateral-raise',    n:'Cable Lateral Raise',         g:'shoulders', e:'cable' },
   { id:'machine-lateral-raise',  n:'Machine Lateral Raise',       g:'shoulders', e:'machine' },
@@ -138,9 +140,9 @@ const EX_DB = [
   { id:'tempo-squat',            n:'Tempo Squat (3s down)',       g:'quads', e:'barbell' },
   { id:'front-squat',            n:'Front Squat',                 g:'quads', e:'barbell' },
   { id:'goblet-squat',           n:'Goblet Squat',                g:'quads', e:'dumbbell' },
-  { id:'leg-press',              n:'Leg Press',                   g:'quads', e:'machine' },
-  { id:'hack-squat',             n:'Hack Squat',                  g:'quads', e:'machine' },
-  { id:'smith-squat',            n:'Smith Machine Squat',         g:'quads', e:'machine' },
+  { id:'leg-press',              n:'Leg Press',                   g:'quads', e:'machine', pl:'sled' },
+  { id:'hack-squat',             n:'Hack Squat',                  g:'quads', e:'machine', pl:'sled' },
+  { id:'smith-squat',            n:'Smith Machine Squat',         g:'quads', e:'machine', pl:'machine' },
   { id:'leg-extension',          n:'Leg Extension',               g:'quads', e:'machine' },
   { id:'bulgarian-split-squat',  n:'Dumbbell Bulgarian Split Squat', g:'quads', e:'dumbbell' },
   { id:'lunge',                  n:'Dumbbell Lunge',              g:'quads', e:'dumbbell' },
@@ -149,8 +151,8 @@ const EX_DB = [
   { id:'step-up',                n:'Dumbbell Step-Up',            g:'quads', e:'dumbbell' },
   { id:'pause-squat',              n:'Pause Squat',                  g:'quads', e:'barbell' },
   { id:'safety-bar-squat',         n:'Safety Bar Squat',             g:'quads', e:'barbell' },
-  { id:'belt-squat',               n:'Belt Squat',                   g:'quads', e:'machine' },
-  { id:'pendulum-squat',           n:'Pendulum Squat',               g:'quads', e:'machine' },
+  { id:'belt-squat',               n:'Belt Squat',                   g:'quads', e:'machine', pl:'machine' },
+  { id:'pendulum-squat',           n:'Pendulum Squat',               g:'quads', e:'machine', pl:'machine' },
   { id:'db-split-squat',           n:'Dumbbell Split Squat',         g:'quads', e:'dumbbell' },
   { id:'reverse-lunge',            n:'Dumbbell Reverse Lunge',       g:'quads', e:'dumbbell' },
   { id:'sissy-squat',              n:'Sissy Squat',                  g:'quads', e:'bodyweight' },
@@ -171,7 +173,7 @@ const EX_DB = [
   { id:'ball-leg-curl',            n:'Stability Ball Leg Curl',      g:'hamstrings', e:'bodyweight' },
   /* ------- glutes ------- */
   { id:'hip-thrust',             n:'Barbell Hip Thrust',          g:'glutes', e:'barbell' },
-  { id:'machine-hip-thrust',     n:'Machine Hip Thrust',          g:'glutes', e:'machine' },
+  { id:'machine-hip-thrust',     n:'Machine Hip Thrust',          g:'glutes', e:'machine', pl:'machine' },
   { id:'glute-bridge',           n:'Glute Bridge',                g:'glutes', e:'bodyweight' },
   { id:'cable-kickback',         n:'Cable Kickback',              g:'glutes', e:'cable' },
   { id:'hip-abduction',          n:'Hip Abduction (Machine)',     g:'glutes', e:'machine' },
@@ -179,16 +181,16 @@ const EX_DB = [
   { id:'sumo-deadlift',          n:'Sumo Deadlift',               g:'glutes', e:'barbell' },
   { id:'cable-pull-through',       n:'Cable Pull-Through',           g:'glutes', e:'cable' },
   { id:'barbell-glute-bridge',     n:'Barbell Glute Bridge',         g:'glutes', e:'barbell' },
-  { id:'smith-hip-thrust',         n:'Smith Machine Hip Thrust',     g:'glutes', e:'machine' },
+  { id:'smith-hip-thrust',         n:'Smith Machine Hip Thrust',     g:'glutes', e:'machine', pl:'machine' },
   { id:'single-leg-hip-thrust',    n:'Single-Leg Hip Thrust',        g:'glutes', e:'bodyweight' },
   { id:'cable-hip-abduction',      n:'Cable Hip Abduction',          g:'glutes', e:'cable' },
   { id:'glute-kickback-machine',   n:'Glute Kickback (Machine)',     g:'glutes', e:'machine' },
   { id:'reverse-hyper',            n:'Reverse Hyperextension',       g:'glutes', e:'machine' },
   /* ------- calves ------- */
   { id:'standing-calf-raise',    n:'Standing Calf Raise (Machine)', g:'calves', e:'machine' },
-  { id:'seated-calf-raise',      n:'Seated Calf Raise',           g:'calves', e:'machine' },
-  { id:'calf-press',             n:'Calf Press (Leg Press)',      g:'calves', e:'machine' },
-  { id:'smith-calf-raise',       n:'Smith Machine Calf Raise',    g:'calves', e:'machine' },
+  { id:'seated-calf-raise',      n:'Seated Calf Raise',           g:'calves', e:'machine', pl:'machine' },
+  { id:'calf-press',             n:'Calf Press (Leg Press)',      g:'calves', e:'machine', pl:'sled' },
+  { id:'smith-calf-raise',       n:'Smith Machine Calf Raise',    g:'calves', e:'machine', pl:'machine' },
   { id:'db-calf-raise',          n:'Dumbbell Calf Raise',         g:'calves', e:'dumbbell' },
   { id:'single-leg-calf-raise',  n:'Single-Leg Calf Raise',       g:'calves', e:'bodyweight' },
   { id:'donkey-calf-raise',        n:'Donkey Calf Raise',            g:'calves', e:'machine' },

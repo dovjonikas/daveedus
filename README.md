@@ -46,6 +46,8 @@ After that it runs full screen, works offline and updates itself. On a new phone
 
 ## Features
 
+Settings starts with a row called "How it works": every feature as a short loop, with a sentence or two on what to tap. The last item in an exercise's ⋯ menu opens the same screen.
+
 ### Logging
 
 - Last session's weights and reps are prefilled. Tap to confirm a set and the rest timer starts. On a new lift you type the first set and the next ones offer the same.
@@ -53,7 +55,8 @@ After that it runs full screen, works offline and updates itself. On a new phone
 - A ticked set turns green, the same way every time. There is no red: an off day is ordinary, and progress shows in the records and trend lines instead.
 - The finish sheet is the same every time: what you did, each lift's top set, and any new record.
 - Warm-up sets in one tap, e.g. 20 / 60 / 80 / 100 / 120 kg on the way to 140.
-- Drop sets, supersets, plate calculator, machine starting weight, bodyweight exercises, dumbbell pairs, kg or lb.
+- Drop sets, supersets, plate calculator, bodyweight exercises, kg or lb.
+- Two dumbbells: type the weight of one and both are counted. A machine's own weight is typed once, and after that only the plates you add. The first time either one comes up, one line on the card says what the small button is for.
 - Over 200 built-in exercises, from wrist curls to belt squats, so you rarely need to make your own. Search finds them by any words in any order and understands shorthand like db, rdl or ohp.
 - Top set and back-off sets: type the top set and the other sets offer 90 % of it (or 95, 85, 80 %) with the same reps, in the plan colour. Switch it on from the exercise menu mid-workout or in the editor. A back-off you type yourself is left alone.
 - Alternative exercises for each slot, each with its own history. Switching machines mid-rest keeps the rest timer going.
@@ -126,8 +129,9 @@ js/exercises-ui.js      Exercise picker, browser, detail view, charts
 js/stats.js             1RM trends, tracked lifts, records, comparisons
 js/history.js           History, body weight, plate calculator
 js/settings.js          Settings
+js/howto.js             How it works: the demos, also used by the tour, and the one-time tips
 js/data.js              Share and backup codes, CSV, cloud sync
-js/boot.js              Startup and onboarding
+js/boot.js              Startup and the first-launch tour
 test/                   Tests and the sandbox harness
 docs/                   Research notes
 sw.js                   Service worker

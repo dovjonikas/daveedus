@@ -15,7 +15,8 @@ const FILES = [
   'js/deload.js', 'js/workout.js', 'js/program.js', 'js/stats.js', 'js/data.js',
   'js/history.js', /* for the plate maths; its screen builders are never called here */
   'js/exercises-ui.js', /* the record tables (exStats, repMaxRows) that finishing a session reads */
-  'js/settings.js'     /* theme and skin setters */
+  'js/settings.js',    /* theme and skin setters */
+  'js/howto.js'        /* the demos and the one-time tips on the workout card */
 ];
 
 export function makeApp(){

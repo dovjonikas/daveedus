@@ -83,6 +83,8 @@ function isTodayIso(iso){ return new Date(iso).toDateString() === new Date().toD
 function fmtDateY(iso){
   return iso ? new Date(iso).toLocaleDateString(uiLocale(), { day:'numeric', month:'short', year:'numeric' }) : '—';
 }
+/* "Sunday 20 December", the line at the top of Home */
+function todayTxt(){ return new Date().toLocaleDateString(uiLocale(), { weekday:'long', day:'numeric', month:'long' }); }
 function daysAgoStr(iso){
   const one = 24*3600*1000;
   const a = new Date(iso); a.setHours(0,0,0,0);
@@ -117,7 +119,7 @@ function toast(msg){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(()=>el.classList.remove('show'), 2200);
+  toast._t = setTimeout(()=>el.classList.remove('show'), Math.max(2200, String(msg).length*60)); /* a long one takes longer to read */
 }
 /* destructive actions apply immediately and offer a single-slot Undo for a few
    seconds instead of an "Are you sure?" dialog - restore() must fully reverse

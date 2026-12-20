@@ -552,6 +552,8 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .setgrid.hdr{margin-top:14px;}
 .setgrid.hdr div{font-size:11px; font-weight:700; letter-spacing:.4px; color:var(--dim); text-transform:uppercase; text-align:center;}
 .setgrid.hdr div:nth-child(2){text-align:left; padding-left:2px;}
+/* "kg +machine" is wider than its column: it stays on one line and leans left, where there is room */
+@media (min-width:360px){ .setgrid.hdr div:has(.x2chip.word){margin-left:-12px; white-space:nowrap;} }
 .setrow-wrap{border-radius:10px;}
 .setrow-wrap.done{background:var(--green-bg);}
 .setnum{min-height:42px; border:none; background:none; color:var(--dim); font-family:var(--display); font-weight:700; font-size:15px; border-radius:8px;}
@@ -1208,102 +1210,99 @@ button:focus-visible, .chip:focus-visible, .switch:focus-visible{
 /* onboarding step dots */
 .obdot{width:7px; height:7px; border-radius:50%; background:var(--input); display:inline-block;}
 .obdot.on{background:var(--accent);}
-/* onboarding demo: a real set row acting out the gesture on a loop */
+/* ============ demos (howto.js): the tour and How it works ============ */
+/* Two to four still frames of the app's own markup, one on top of the other: a
+   new one comes every 1.5 s, the last stays for 3 s, then the loop starts over.
+   Only opacity and transform move. The plain style is the last frame with no
+   finger on it, which is what reduced motion (above) leaves on the screen. */
 .obdemo{background:var(--card); border:1px solid var(--edge); border-radius:12px;
   padding:8px 14px 12px; margin:0 0 16px; pointer-events:none;}
-.obdemo .obin{min-height:42px; background:var(--input); border-radius:9px;
-  display:flex; align-items:center; justify-content:center;
-  font-family:var(--display); font-size:17px; font-weight:650; color:var(--ghost);
-  font-variant-numeric:tabular-nums;}
-/* the demo set number is a span, not a button - center it like the real one */
-.obdemo .setnum{display:flex; align-items:center; justify-content:center;}
-.obdemo .checkbtn{position:relative;}
-/* the "finger": a soft dot that lands on the check button */
-.obtap{position:absolute; inset:0; margin:auto; width:26px; height:26px; border-radius:50%;
-  background:var(--text); opacity:0; animation:ob-tap 3.6s ease-in-out infinite;}
-.ob1 .obchk{animation:ob-done 3.6s ease-in-out infinite;}
-@keyframes ob-tap{
-  0%,38%{opacity:0; transform:scale(.4);}
-  46%{opacity:.35; transform:scale(1);}
-  56%,100%{opacity:0; transform:scale(1.7);}}
-@keyframes ob-done{
-  0%,50%{background:var(--input); color:var(--dim);}
-  57%,90%{background:var(--green); color:#fff;}
-  100%{background:var(--input); color:var(--dim);}}
-/* step 2: the new weight "types itself", then the check lands and goes green */
-.ob2 .obtype{font-style:normal; color:var(--text); opacity:0; animation:ob-type 4.4s ease infinite;}
-.ob2 .obtap{animation:ob-tap2 4.4s ease-in-out infinite;}
-.ob2 .obchk2{animation:ob-done2 4.4s ease-in-out infinite;}
-@keyframes ob-type{0%,10%{opacity:0;} 20%,100%{opacity:1;}}
-@keyframes ob-tap2{
-  0%,42%{opacity:0; transform:scale(.4);}
-  50%{opacity:.35; transform:scale(1);}
-  60%,100%{opacity:0; transform:scale(1.7);}}
-@keyframes ob-done2{
-  0%,54%{background:var(--input); color:var(--dim);}
-  61%,92%{background:var(--green); color:#fff;}
-  100%{background:var(--input); color:var(--dim);}}
+.obfilm{display:grid; grid-template-columns:minmax(0,1fr); --len:4.5s;}
+.obfilm.f3{--len:6s;}
+.obfilm.f4{--len:7.5s;}
+.obf{grid-area:1/1; position:relative; z-index:0; min-width:0; background:var(--card); --at:0s;
+  margin:0 -4px; padding:0 4px 4px; overflow:hidden;} /* 4px for the rings around fields and rows */
+.obf:nth-child(2){--at:1.5s;}
+.obf:nth-child(3){--at:3s;}
+.obf:nth-child(4){--at:4.5s;}
+/* a frame stays until the next one covers it; the delays are negative, so the
+   film is already running when it appears */
+.obf + .obf{animation:ob-in2 var(--len) cubic-bezier(.23,1,.32,1) calc(var(--at) - 1.5s - var(--len)) infinite;}
+.f3 .obf + .obf{animation-name:ob-in3;}
+.f4 .obf + .obf{animation-name:ob-in4;}
+@keyframes ob-in2{0%,33.3%{opacity:0;} 38%,93%{opacity:1;} 100%{opacity:0;}}
+@keyframes ob-in3{0%,25%{opacity:0;} 28.5%,70%{opacity:1;} 75%,100%{opacity:0;}}
+@keyframes ob-in4{0%,20%{opacity:0;} 23%,56%{opacity:1;} 60%,100%{opacity:0;}}
+/* the finger: a soft dot that lands on what is tapped, just before the next frame */
+.obon{position:relative;}
+.obtap{position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+  background:var(--text); box-shadow:0 0 0 2px var(--card); opacity:0; animation:ob-tap2 var(--len) cubic-bezier(.23,1,.32,1) calc(var(--at) - var(--len)) infinite;}
+.f3 .obtap{animation-name:ob-tap3;}
+.f4 .obtap{animation-name:ob-tap4;}
+@keyframes ob-tap2{0%,16%{opacity:0; transform:scale(.6);} 22%{opacity:.35; transform:scale(1);} 32%,100%{opacity:0; transform:scale(1.7);}}
+@keyframes ob-tap3{0%,12%{opacity:0; transform:scale(.6);} 16.5%{opacity:.35; transform:scale(1);} 24%,100%{opacity:0; transform:scale(1.7);}}
+@keyframes ob-tap4{0%,10%{opacity:0; transform:scale(.6);} 13.2%{opacity:.35; transform:scale(1);} 19%,100%{opacity:0; transform:scale(1.7);}}
+/* what stands in a frame for a sheet, a toast, a field with the cursor in it */
+.obttl{font-family:var(--display); font-size:17px; font-weight:750; margin:6px 2px 12px;}
+.obfield{display:flex; align-items:center; gap:10px; margin-bottom:12px; color:var(--dim); font-weight:700;}
+.obfield .nameinput{flex:1; text-align:center; font-weight:700; font-size:18px;}
+.obdemo input.obfoc{box-shadow:0 0 0 2px var(--accent);}
+.obcard{border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin-bottom:8px;}
+.obsec{display:flex; align-items:center;}
+.obsec span:first-child{flex:1;}
+.obcode{min-height:0; margin-bottom:12px; font-size:14px;}
+.obtoast{display:flex; justify-content:center; margin-top:14px;}
+.obtoast span{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:10px 18px; font-weight:600; font-size:13px; line-height:1.35; text-align:center;}
+.obdemo h2.sec{margin:6px 2px 8px;}
+.obdemo .btn{margin-bottom:8px; box-shadow:none; border:1px solid var(--edge);}
+.obdemo .btn.primary{border:none;}
+.obdemo .splitcard, .obdemo .tplbtn, .obdemo .stat{box-shadow:none; border-color:var(--line);}
+.tname small{color:var(--dim); font-size:13px; font-weight:600;}
 .obbody{font-size:15px; line-height:1.6; color:var(--text); margin:0 2px 18px;}
 /* welcome card: the wordmark, same sheen as the topbar title */
 .obdemo.obw{display:flex; align-items:center; justify-content:center; padding:30px 14px;}
 .obw .obwm{font-family:var(--display); font-size:30px; font-weight:800; letter-spacing:-.4px;
   background:linear-gradient(128deg, var(--text) 45%, var(--accent-soft) 92%);
   -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;}
-/* swap step: tap the menu, the name crossfades to the alternative */
-.obswap{position:relative; min-height:34px;}
-.obswap span{position:absolute; left:0; top:50%; transform:translateY(-50%);
-  white-space:nowrap; display:flex; align-items:center; gap:6px;}
-.obswap svg{width:15px; height:15px; color:var(--accent-soft);}
-.obswap .obn1{animation:ob-n1 5s ease infinite;}
-.obswap .obn2{opacity:0; animation:ob-n2 5s ease infinite; color:var(--accent-soft);}
-.obmenu{position:relative;}
-.obtap.tap4{animation-name:ob-tap4; animation-duration:5s;}
-@keyframes ob-tap4{
-  0%,18%{opacity:0; transform:scale(.4);}
-  26%{opacity:.35; transform:scale(1);}
-  36%,100%{opacity:0; transform:scale(1.7);}}
-@keyframes ob-n1{0%,32%{opacity:1;} 40%,92%{opacity:0;} 100%{opacity:1;}}
-@keyframes ob-n2{0%,36%{opacity:0;} 44%,88%{opacity:1;} 96%,100%{opacity:0;}}
-/* warmup step: tap W, the ramp rows unfold one after another - the card grows
-   with them (no empty space reserved), exactly how the real screen behaves */
-.obwbtn{position:relative;}
-.obtap.tap5{animation-name:ob-tap4; animation-duration:5s;}
-.obwr{overflow:hidden; max-height:0; opacity:0; margin-top:0; animation:ob-wrow 5s ease infinite;}
-.obwr.r2{animation-name:ob-wrow2;}
-.obwr.r3{animation-name:ob-wrow3;}
-@keyframes ob-wrow {0%,30%{max-height:0; opacity:0; margin-top:0;} 38%,88%{max-height:46px; opacity:1; margin-top:8px;} 96%,100%{max-height:0; opacity:0; margin-top:0;}}
-@keyframes ob-wrow2{0%,36%{max-height:0; opacity:0; margin-top:0;} 44%,88%{max-height:46px; opacity:1; margin-top:8px;} 96%,100%{max-height:0; opacity:0; margin-top:0;}}
-@keyframes ob-wrow3{0%,42%{max-height:0; opacity:0; margin-top:0;} 50%,88%{max-height:46px; opacity:1; margin-top:8px;} 96%,100%{max-height:0; opacity:0; margin-top:0;}}
-/* programs step: the tap lands on the star, it lights up and TODAY follows */
-.ob6 .splitcard{pointer-events:none;}
-.ob6 .obstar{position:relative; color:var(--ghost); animation:ob-star 5s ease infinite;}
-.ob6 .obstar svg{animation:ob-starfill 5s ease infinite;}
-.obtap.tap6{animation-name:ob-tap4; animation-duration:5s;}
-.ob6 .obtoday{opacity:0; animation:ob-today 5s ease infinite;}
-@keyframes ob-star{0%,34%{color:var(--ghost);} 42%,92%{color:var(--orange);} 100%{color:var(--ghost);}}
-@keyframes ob-starfill{0%,34%{fill:transparent;} 42%,92%{fill:currentColor;} 100%{fill:transparent;}}
-@keyframes ob-today{0%,44%{opacity:0;} 54%,92%{opacity:1;} 100%{opacity:0;}}
-/* body-weight step: the tap lands on the third home tile, the dash becomes a weight */
-.ob7 .stat{pointer-events:none;}
-.ob7 .obbwtile{position:relative;}
-.ob7 .obbwtile .v{position:relative;}
-.ob7 .obbw1{animation:ob-n1 5s ease infinite;}
-.ob7 .obbw2{position:absolute; left:0; opacity:0; /* left-aligned like every real tile value */
-  animation:ob-n2 5s ease infinite; color:var(--accent-soft);}
-.obtap.tap7{animation-name:ob-tap4; animation-duration:5s;}
-/* step 3: the backup code line */
-.obdemo.ob3{display:flex; align-items:center; gap:10px; padding:14px;}
-.ob3 .obkey{display:flex; color:var(--accent-soft);}
-.ob3 .obkey svg{width:18px; height:18px;}
-.ob3 .obcode{font-family:ui-monospace,Consolas,monospace; font-size:13px; color:var(--dim);
-  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+
+/* ============ how it works ============ */
+/* the way in, the first row of Settings */
+.howlink{display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 16px;
+  color:var(--text); font-size:15px; font-weight:600; text-align:left;}
+.howlink span{flex:1;}
+.howlink svg{flex:none; width:20px; height:20px; color:var(--accent-soft);}
+.howlink svg:last-child{width:16px; height:16px; color:var(--ghost);}
+.howlink:active{opacity:.6;}
+.card.howcard{padding:0 16px;}
+.howrow{display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:0; background:none;
+  border:none; border-top:1px solid var(--line); color:var(--text); font-size:15px; font-weight:600; text-align:left;}
+.howrow:first-child{border-top:none;}
+.howrow span{flex:1;}
+.howrow svg{flex:none; width:16px; height:16px; color:var(--ghost);}
+.howrow.on svg{transform:rotate(90deg); color:var(--accent-soft);}
+.howrow:active{opacity:.6;}
+.howbody{animation:how-in .2s cubic-bezier(.23,1,.32,1);
+  scroll-margin:calc(64px + env(safe-area-inset-top)) 0 calc(100px + env(safe-area-inset-bottom));}
+@keyframes how-in{from{opacity:0; transform:translateY(-4px);}}
+/* the rows inside get the width they have on the workout card */
+.howbody .obdemo{margin:0 -8px 12px; padding:8px 8px 12px;}
+.howbody .obbody{margin:0 0 18px;}
+/* a one-time tip on the workout card, between the column names and the sets */
+.tipline{display:flex; align-items:center; gap:4px; min-height:40px; margin:6px -10px -4px 2px;
+  color:var(--dim); font-size:12.5px; line-height:1.35;}
+.tipline span{flex:1; min-width:0;}
+.tipline button{flex:none; width:40px; min-height:40px; border:none; background:none; color:var(--ghost); font-size:12px;}
+.tipline button:active{opacity:.5;}
+/* "50 sled + 80 plates = 130 kg" */
+.sumline{min-height:20px; margin-top:10px; color:var(--accent-soft); font-size:13px; font-weight:700;
+  line-height:20px; text-align:center; font-variant-numeric:tabular-nums;}
 
 /* ============ toast ============ */
 #toast{position:fixed; left:50%; transform:translateX(-50%) translateY(20px);
   bottom:calc(96px + env(safe-area-inset-bottom)); background:var(--card); color:var(--text);
-  border:1px solid var(--edge); padding:12px 22px; border-radius:999px; font-weight:600; font-size:14px; opacity:0;
-  pointer-events:none; transition:all .25s; z-index:70; white-space:nowrap; box-shadow:var(--shadow);
-  max-width:calc(100vw - 32px); overflow:hidden; text-overflow:ellipsis;}
+  border:1px solid var(--edge); padding:12px 22px; border-radius:24px; font-weight:600; font-size:14px; line-height:1.35;
+  text-align:center; opacity:0; pointer-events:none; transition:all .25s; z-index:70; box-shadow:var(--shadow);
+  width:max-content; max-width:calc(100vw - 32px); overflow-wrap:anywhere;}
 /* undo lives in its OWN element: an incidental toast must never wipe the only
    way back from a deletion, and it sits UNDER the modal so a sheet built on
    now-stale indices cannot be undone from behind it */

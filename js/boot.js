@@ -1,8 +1,8 @@
 /* ============================================================
    Startup and ambient services: rest-finished signal (beep/vibrate/flash),
    screen wake lock, service-worker registration with auto-update-and-
-   reload, the first-launch onboarding tour, and the render() wrap that
-   refreshes async bits after each full render.
+   reload, the first-launch tour (its demos live in howto.js), and the
+   render() wrap that refreshes async bits after each full render.
    ============================================================ */
 'use strict';
 
@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   if(S.active) V.screen = 'workout';
   render();
   stepperInit();
-  /* first launch ever: a three-card tour, shown exactly once */
+  /* first launch ever: the tour, shown exactly once */
   if(!S.onboarded && !S.history.length && !S.active) openOnboarding();
   /* subtle divider under the sticky header once the page is scrolled */
   const onScroll = ()=>{ const tb=$('#topbar'); if(tb) tb.classList.toggle('scrolled', window.scrollY>4); };
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   }
 });
 
-/* ===== first-launch intro: three short cards, never shown again ===== */
+/* ===== first-launch tour: a few short cards, never shown again ===== */
 /* closing the tour re-renders: step 0 can change the unit, and Home was
    already drawn before the tour opened */
 function obClose(){ closeModal(); render(); }
@@ -147,76 +147,12 @@ function openOnboarding(){
   V.ob = 0;
   renderOb();
 }
-/* looping mini-demo built from the REAL set-row markup, so what the intro
-   shows is pixel-for-pixel what the workout screen looks like */
-function obDemo(step){
-  const u = unitL();
-  if(step==='w') return `<div class="obdemo obw"><span class="obwm">Daveedus</span></div>`;
-  if(step===4) return `<div class="obdemo ob3">
-      <span class="obkey">${ACT_ICONS.copy}</span>
-      <span class="obcode">DVD1.eyJ0Ijoi…</span>
-    </div>`;
-  /* body weight: the home stat row - the tap lands on the third tile and the
-     dash becomes a weight, so people learn the tile is a button at all */
-  if(step===6){
-    const bwv = S.unit==='lb' ? '149.1' : '67.6';
-    return `<div class="obdemo ob7">
-      <div class="statrow" style="margin:0">
-        <div class="stat"><div class="v">7</div><div class="l">${t('statWeek')}</div></div>
-        <div class="stat"><div class="v">67</div><div class="l">${t('statTotal')}</div></div>
-        <div class="stat obbwtile"><div class="v"><span class="obbw1">—</span><span class="obbw2">${bwv}</span></div>
-          <div class="l">${t('bw').toLowerCase()}, ${u}</div><span class="obtap tap7"></span></div>
-      </div></div>`;
-  }
-  /* programs: a pinned split card - the tap lands on the star, TODAY lights up */
-  if(step===5) return `<div class="obdemo ob6">
-    <div class="splitcard" style="margin:0">
-      <div class="sphead" style="cursor:default"><span class="sphn">Upper / Lower ›</span>
-        <button class="mainbtn obstar">${ACT_ICONS.star}<span class="obtap tap6"></span></button></div>
-      <div class="sprow next" style="cursor:default"><span class="spn">Upper A</span><span class="nextchip obtoday">${t('todayBadge')}</span></div>
-      <div class="sprow" style="cursor:default"><span class="spn">Lower A</span></div>
-    </div></div>`;
-  /* swap: tap the ... menu, the exercise name crossfades to its alternative */
-  if(step===2) return `<div class="obdemo ob4">
-    <div class="exhead" style="margin:2px 0">
-      <div class="exname obswap"><span class="obn1">Bench Press</span><span class="obn2">${ACT_ICONS.swap} Smith Bench Press</span></div>
-      <button class="minibtn obmenu">${ACT_ICONS.more}<span class="obtap tap4"></span></button>
-    </div></div>`;
-  /* warmup: tap W, the ramp rows fade in under the working set */
-  if(step===3) return `<div class="obdemo ob5">
-    <div class="exhead" style="margin:2px 0">
-      <div class="exname">Bench Press</div>
-      <button class="minibtn warm obwbtn">W<span class="obtap tap5"></span></button>
-    </div>
-    ${[['W','20','10','r1'],['W','40','6','r2'],['W','60','2','r3']].map(([l,w,r,c])=>`
-      <div class="setgrid nod obwr ${c}">
-        <span class="setnum warm">${l}</span><div class="prev"></div>
-        <span class="obin">${w}</span><span class="obin">${r}</span>
-        <div class="checkbtn">${ACT_ICONS.check}</div>
-      </div>`).join('')}
-    <div class="setgrid nod">
-      <span class="setnum">1</span><div class="prev">80 ${u} × 5</div>
-      <span class="obin">80</span><span class="obin">5</span>
-      <div class="checkbtn">${ACT_ICONS.check}</div>
-    </div></div>`;
-  const up = S.unit==='lb' ? '45' : '42.5'; /* one realistic plate jump in the display unit */
-  const hdr = `<div class="setgrid nod hdr" style="margin-top:2px"><div>${t('woSet')}</div><div>${t('woPrev')}</div><div>${u}</div><div>${t('woReps')}</div><div>${ACT_ICONS.check}</div></div>`;
-  if(step===0) return `<div class="obdemo ob1">${hdr}
-    <div class="setgrid nod">
-      <span class="setnum">1</span><div class="prev">40 ${u} × 10</div>
-      <span class="obin">40</span><span class="obin">10</span>
-      <div class="checkbtn obchk">${ACT_ICONS.check}<span class="obtap"></span></div>
-    </div></div>`;
-  return `<div class="obdemo ob2">${hdr}
-    <div class="setgrid nod">
-      <span class="setnum">1</span><div class="prev">40 ${u} × 10</div>
-      <span class="obin"><i class="obtype">${up}</i></span><span class="obin">10</span>
-      <div class="checkbtn obchk2">${ACT_ICONS.check}<span class="obtap"></span></div>
-    </div></div>`;
-}
+/* the cards after the first one are rows of "How it works" (howto.js): one
+   title, one text and one demo for both */
+const OB_STEPS = ['welcome','last','type','swap','warm','star','bw','backup'];
 function renderOb(){
   const i = V.ob||0;
-  const N = 9;
+  const N = OB_STEPS.length + 1;
   const dots = Array.from({length:N},(_,j)=>`<span class="obdot${j===i?' on':''}"></span>`).join('');
   const dotRow = `<div style="display:flex;justify-content:center;gap:6px;margin-bottom:16px">${dots}</div>`;
   /* step 0: units, theme and skin - every pick applies INSTANTLY, so the sheet
@@ -246,14 +182,10 @@ function renderOb(){
       <button class="btn primary" onclick="V.ob=1;renderOb()">${t('obNext')}</button>`);
     return;
   }
-  const steps = [null,
-    ['obwT','obwB','w'], ['ob1T','ob1B',0], ['ob2T','ob2B',1],
-    ['ob4T','ob4B',2], ['ob5T','ob5B',3], ['ob6T','ob6B',5], ['obBwT','obBwB',6], ['ob3T','ob3B',4]];
-  const [tt, bb, dm] = steps[i];
-  const lastStep = i === N-1;
-  openModal(`<h3>${t(tt)}<button class="x" onclick="obClose()">✕</button></h3>
-    ${obDemo(dm)}
-    <div class="obbody">${t(bb)}</div>
+  const id = OB_STEPS[i-1], lastStep = i === N-1;
+  openModal(`<h3>${howTitle(id)}<button class="x" onclick="obClose()">✕</button></h3>
+    ${obDemo(id)}
+    <div class="obbody">${howText(id)}</div>
     ${dotRow}
     <button class="btn primary" onclick="${lastStep?'obClose()':'V.ob++; renderOb()'}">${lastStep?t('obDone'):t('obNext')}</button>`);
 }
