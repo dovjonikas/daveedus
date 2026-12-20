@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.36.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.37.0'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -167,9 +167,8 @@ const T = {
   tplRest:'Rest', tplRestOff:'free',
   swapMakeMain:'Main', swapMainDone:'Main is now {n}',
   pvStart:'Start workout',
-  woAddEx:'Add exercise', woAddExDone:'Added to this workout only',
+  woAddEx:'Add exercise',
   ghostExHint:'Done last time - tap if you are repeating it today',
-  pinExLabel:'Add to this workout permanently', pinExDone:'Added to "{n}" permanently',
   tgtHint:'Also saved to the workout template.',
   baseLabel:'Machine starting weight',
   baseHint:'What the machine weighs empty (e.g. the leg press sled). The weight column then takes only the plates YOU add - records and charts count the full load. Remembered permanently. Empty field turns it off.',
@@ -283,7 +282,17 @@ const T = {
   ghReplaceHere:'Restore it here? Everything on this device will be replaced.',
   ghRestoredN:'Restored {n} workouts ✓',
   ghForeign:'{r} already holds files that are not a Daveedus backup ({f}). It may belong to another app. Use it for Daveedus anyway?',
-  ghForeignOk:'Use this repo'
+  ghForeignOk:'Use this repo',
+  /* v2.37: a change made in a workout is for today, Keep puts it in the program */
+  keepBtn:'Keep', addedToday:'Added just today',
+  extraSet1:'1 extra set, just today', extraSetN:'{n} extra sets, just today',
+  fewerSet1:'1 set fewer, just today', fewerSetN:'{n} sets fewer, just today',
+  keptSet1:'{w}: 1 set of {e} from now on', keptSetN:'{w}: {n} sets of {e} from now on',
+  rmTitle:'Remove {n}', rmDone1:'1 done set goes with it.', rmDoneN:'{n} done sets go with it.',
+  rmToday:'Just today', rmTodayLast:'That leaves nothing for today.',
+  rmGood:'From {w} for good', rmGoodHint:'Its history and records stay.',
+  rmGoodAlt:'{n} goes too.', rmGoodLast:'That leaves {w} with no exercises.',
+  rmGoodDone:'{n} removed from {w}'
 };
 
 function t(k, vars){

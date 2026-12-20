@@ -215,7 +215,7 @@ function openExMenu(xi){
       ${isTimeEx(ex.k)?'':item(boOf(ex)?'on':'', '↘', boOf(ex) ? t('boLabel')+' · '+Math.round(boOf(ex)*100)+'%' : t('boLabel'), `openBoFor(${xi})`)}
       ${isTimeEx(ex.k)?'':item('', ACT_ICONS.star, t('maxBtn'), `addMaxCard(${xi})`)}
       ${notLast?item(ex.ss?'on':'', ACT_ICONS.link, t('superset'), `toggleWoSS(${xi})`):''}
-      ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `removeWorkoutEx(${xi})`)}
+      ${item('danger', ACT_ICONS.x, t('woDelExBtn'), `askRemoveEx(${xi})`)}
     </div>`);
 }
 function onBwInput(xi,v){
@@ -319,23 +319,17 @@ function startWorkout(tplId, replace){
        whatever is added to the session later */
     exercises: tpl.ex.map((e,i) => buildActiveEx(e.k, exName(e.k,e.n), dls(e.s), e.r, e.ss && i < tpl.ex.length-1, tpl.id, e.alts, e.pnote, e.rt, e.x2, e.id, e.base, e.dp))
   };
-  /* one-shot ghosts: extra exercises logged LAST session of this template that are
-     not part of it - shown faded at the bottom; ignored once, they vanish (they
-     only exist because last session had them), pinned in they become permanent */
+  /* one-shot ghosts: what was ADDED to the last session of this template - shown
+     faded at the bottom; ignored once, they vanish (they only exist because last
+     session had them), kept they become part of the workout. They show even when
+     the lift is in the workout too - a duplicate is deliberate. A planned lift is
+     never one: taken out of the program since, it must not come back as "done
+     last time". */
   const lastW = S.history.find(h=>h.tplId===tpl.id && !h.arch);
   if(lastW){
-    const known = new Set();
-    /* every rung of a ladder too: after a level-up the old rung is not "an extra" */
-    tpl.ex.forEach(e=>{ known.add(e.k); (e.alts||[]).forEach(a=>known.add(a)); (lvlsOf(e)||[]).forEach(v=>known.add(v.k)); });
     const ghostSeen = new Set();
-    /* force = the entry was a standalone addition (adhoc): it ghosts even when its
-       key overlaps a template exercise or alternative - duplicates are deliberate */
-    const addGhost = (k, name, sets, reps, x2, force, base)=>{
+    const addGhost = (k, name, sets, reps, x2, base)=>{
       if(!k || ghostSeen.has(k)) return;
-      if(!force){
-        if(known.has(k)) return;
-        if(S.active.exercises.some(x=>x.k===k)) return;
-      }
       ghostSeen.add(k);
       const gx = buildActiveEx(k, name, sets, reps, false, tpl.id, [], '', undefined, x2, undefined, base);
       gx.ghost = true; gx.adhoc = true;
@@ -343,14 +337,14 @@ function startWorkout(tplId, replace){
     };
     /* extras that were LOGGED last session */
     for(const e of lastW.exercises){
-      if(e.max || !e.sets.length) continue; /* a max test does not come back as a suggestion */
+      if(!e.adhoc || e.max || !e.sets.length) continue; /* a max test does not come back as a suggestion */
       addGhost(e.k, e.name,
         Math.max(1, Math.min(12, e.sets.filter(s=>!s.warm && !s.drop).length || e.sets.length)),
-        String(e.targetReps||'10'), !!e.x2, !!e.adhoc, e.mb);
+        String(e.targetReps||'10'), !!e.x2, e.mb);
     }
     /* extras that were ADDED last session but never logged - adhoc by definition */
     if(Array.isArray(lastW.sug)) for(const g of lastW.sug){
-      addGhost(g.k, g.n || exName(g.k), Math.max(1, Math.min(12, g.s|0 || 3)), String(g.r||'10'), !!g.x2, true, g.mb);
+      addGhost(g.k, g.n || exName(g.k), Math.max(1, Math.min(12, g.s|0 || 3)), String(g.r||'10'), !!g.x2, g.mb);
     }
   }
   save();
@@ -975,6 +969,7 @@ function htmlWorkout(){
     const hdr = `<div class="${gcls} hdr"><div>${t('woSet')}</div><div>${mx?t('maxPlanCol'):t('woPrev')}</div>
       <div>${wcol}${x2chip}${baseChip}</div><div>${mx ? (ex.sets.some(s=>s.warm) && !warmHide ? t('woReps') : '') : tm?t('woSec'):t('woReps')}</div><div>${ACT_ICONS.check}</div>${dropCol?'<div></div>':''}</div>`;
     let workNum = 0;
+    const plan = planSets(ex); /* rows past it are extra today, see todayLine */
     const approx = ex.last && !ex.last.sameTpl ? '* ' : ''; /* values borrowed from another workout */
     const rows = ex.sets.map((s,si)=>{
       /* folded warmup rows vanish - except the one the rest bar hangs under */
@@ -983,6 +978,7 @@ function htmlWorkout(){
       const g = ghostFor(ex,si);
       const prevTxt = g ? approx + ghostText({ weight:ghostW(ex,g), reps:g.reps }, tm, bw) : '—';
       if(!s.warm && !s.drop) workNum++;
+      const extra = plan!=null && !s.warm && !s.drop && workNum > plan;
       const label = s.warm ? 'W' : s.drop ? 'D' : s.fail ? 'F' : String(workNum);
       const chkCls = (s.done ? 'done' : '')
                    + (V.lastDone===xi+'-'+si ? ' pop' : '');
@@ -1005,7 +1001,7 @@ function htmlWorkout(){
          inflated. It still anchors visually right under the set it follows. */
       return `<div class="setrow-wrap ${s.done?'done':''}${V.lastDone===xi+'-'+si?' justdone':''} ${s.drop?'droprow':''} ${isLocked?'locked':''}">
         <div class="${gcls}">
-          <button class="setnum ${s.warm?'warm':''} ${s.drop?'dropn':''} ${s.fail?'failn':''}" onclick="toggleWarm(${xi},${si})">${label}</button>
+          <button class="setnum ${s.warm?'warm':''} ${s.drop?'dropn':''} ${s.fail?'failn':''}${extra?' xtra':''}" onclick="toggleWarm(${xi},${si})">${label}</button>
           <div class="prev">${prevTxt}</div>
           <input type="text" inputmode="decimal" id="w-${xi}-${si}" placeholder="${wph}" value="${esc(s.w)}"${(pl && !isNaN(pl.w))?' class="plan"':''}
             ${s.done?'disabled':''} oninput="onSetInput(${xi},${si},'w',this.value)">
@@ -1041,7 +1037,6 @@ function htmlWorkout(){
         ${dpDue(ex)?`<button class="dpchip" onclick="applyDp(${xi})" title="${t('dpChipHint')}">+${fmtW(kg2u(ex.dp))}</button>`:''}
         ${lvlL?`<button class="dpchip" onclick="openLvlSheet(${xi})" title="${t('lvlSheetTitle')}">L${(lte.lvl||0)+1}/${lvlL.length}</button>`:''}
         ${mx?'':`<div class="extarget" onclick="openTargetEdit(${xi})">${ex.targetSets}×${ex.targetReps}${tm?'s':''}</div>`}
-        ${(ex.adhoc && !mx)?`<button class="minibtn pinex" onclick="pinToTpl(${xi})" aria-label="${t('pinExLabel')}">${ACT_ICONS.pin}</button>`:''}
         ${(tm||bw)?'':`<button class="minibtn warm${warmDone ? (ex.warmShow?' on':'') : (ex.sets.some(s=>s.warm&&!s.done)?' on':'')}" onclick="${warmDone?`toggleWarmShow(${xi})`:`autoWarmup(${xi})`}" aria-label="${t('warmBtn')}">W</button>`}
         <button class="minibtn${isAlt||ex.ss?' acc':''}" onclick="openExMenu(${xi})" aria-label="menu">${ACT_ICONS.more}</button>
       </div>
@@ -1060,7 +1055,7 @@ function htmlWorkout(){
         <button onclick="addSet(${xi})">${mx?t('maxAdd'):t('woAddSet')}</button>
         <button onclick="removeSet(${xi})">${mx?t('maxRemove'):t('woRemoveSet')}</button>
         ${mx?'':`<button class="notebtn${(ex.note || (ex.notePerm && ex.pnote))?' on':''}" onclick="openNote(${xi})" aria-label="${t('woNoteBtn')}">${ACT_ICONS.note}</button>`}
-      </div>
+      </div>${todayLine(ex, xi)}
     </div>${ssConn}`;
   }).join('');
   V.lastDone = null; /* pop animation plays once */
@@ -1109,17 +1104,70 @@ function tplEntryFor(ex){
   if(!ex || ex.adhoc || !S.active) return null;
   const tpl = S.templates.find(t=>t.id===S.active.tplId);
   if(!tpl) return null;
-  /* slot id first - exact even with duplicate exercise keys; key match as fallback */
-  return tpl.ex.find(e=>e.id===ex.teId) || tpl.ex.find(e=>e.k===ex.baseK) || null;
+  /* its own slot and no other: when that one is deleted in the editor, the card
+     must not edit another slot of the same lift. Only a session started before
+     cards knew their slot goes by the lift. */
+  return tpl.ex.find(e=>ex.teId ? e.id===ex.teId : e.k===ex.baseK) || null;
+}
+/* ===== today and the program =====
+   A change made in a workout is for today: + Set, − Set, an added exercise. A
+   quiet line on the card says so and its one button keeps the change for next
+   time. Nothing is stored: the card is compared with its slot on every draw, so
+   the line is right after a reload or Continue and goes by itself when the
+   extra set does. */
+const MAX_SETS = 12; /* the most work sets a slot plans, here and in the editor */
+function workSets(ex){ return ex.sets.filter(s=>!s.warm && !s.drop); }
+/* a deload pass with half sets plans its own count - the program's is not
+   compared with it and not written from it. Pinned when the workout started,
+   like the pass's load. */
+function woHalfSets(){ return woIsDeload() && (S.active.dlv || (dlActive()||{}).vol || 1) < 1; }
+/* how many work sets the program plans for a card; null when there is nothing
+   to compare with: an added exercise, a max test, a slot that is gone, a
+   half-sets deload pass */
+function planSets(ex){
+  if(ex.ghost || ex.max || woHalfSets()) return null;
+  const n = parseInt((tplEntryFor(ex)||{}).s, 10);
+  return n > 0 ? n : null;
+}
+function todayLine(ex, xi){
+  let txt = '', keep = '';
+  if(ex.adhoc){
+    if(ex.ghost || ex.max || !S.templates.some(d=>d.id===S.active.tplId)) return '';
+    txt = t('addedToday'); keep = `pinToTpl(${xi})`;
+  }else{
+    const plan = planSets(ex), n = workSets(ex).length;
+    if(plan==null || n===plan) return '';
+    const d = Math.abs(n - plan);
+    txt = t((n > plan ? 'extraSet' : 'fewerSet') + (d===1 ? '1' : 'N'), { n:d });
+    if(Math.min(MAX_SETS, n) !== plan) keep = `keepSets(${xi})`;
+  }
+  return `<div class="todayline"><span>${txt}</span>${keep ? `<button onclick="${keep}">${t('keepBtn')}</button>` : ''}</div>`;
+}
+/* "Keep" on a set more or less: the card's count becomes the slot's */
+function keepSets(xi){
+  const ex = S.active && S.active.exercises[xi];
+  const te = ex && planSets(ex)!=null ? tplEntryFor(ex) : null;
+  if(!te) return;
+  const tplId = S.active.tplId, was = te.s, target = ex.targetSets;
+  te.s = ex.targetSets = Math.max(1, Math.min(MAX_SETS, workSets(ex).length));
+  save(); render(); scheduleCloudSync();
+  undoToast(keptTxt(tplId, te), ()=>{
+    const cur = slotById(tplId, te.id);
+    if(cur) cur.s = was;
+    ex.targetSets = target;
+    scheduleCloudSync();
+  });
+}
+/* "Upper A: 4 sets of Dumbbell Row from now on" */
+function keptTxt(tplId, te){
+  return t(te.s===1 ? 'keptSet1' : 'keptSetN', { w:(S.templates.find(d=>d.id===tplId)||{}).name||'', n:te.s, e:exName(te.k, te.n) });
 }
 function syncTargetToTpl(ex){
   if(ex.adhoc) return;
   const te = tplEntryFor(ex);
   if(!te) return;
   te.r = ex.targetReps;
-  /* a half-volume deload pass plans half the sets - that count is the pass's,
-     not the program's, so it never overwrites the template's set count */
-  if(!(woIsDeload() && ((dlActive()||{}).vol||1) < 1)) te.s = ex.targetSets;
+  if(!woHalfSets()) te.s = ex.targetSets;
 }
 function openTargetEdit(xi){ V.tgtXi = xi; renderTargetEdit(); }
 function renderTargetEdit(){
@@ -1169,20 +1217,22 @@ function wtDp(xi, v){
   if(te && !ex.adhoc){ if(ex.dp) te.dp = ex.dp; else delete te.dp; }
   save(); render(); renderTargetEdit();
 }
+/* the plan's number, and the card follows it: up, it has at least that many work
+   sets (a set added today counts as one of them); down, at most that many */
 function wtSets(xi,d){
   const ex = S.active.exercises[xi];
   if(!ex) return;
-  if(d>0){
-    if(ex.targetSets>=12) return;
-    ex.targetSets++; ex.sets.push(newSet());
-  }else{
-    /* the last WORK set goes - a trailing drop row is not a set of the target */
-    let li = -1;
-    for(let i=ex.sets.length-1; i>=0; i--) if(!ex.sets[i].warm && !ex.sets[i].drop){ li = i; break; }
-    if(ex.targetSets<=1 || li<0 || ex.sets.filter(s=>!s.warm && !s.drop).length<=1) return;
-    if(ex.sets[li].done){ toast(t('woRemoveDone')); return; }
-    ex.targetSets--; ex.sets.splice(li, 1); /* a drop row planned after it now follows the set before */
+  const n = ex.targetSets + d;
+  if(n<1 || n>MAX_SETS) return;
+  if(d>0) while(workSets(ex).length < n) ex.sets.push(newSet());
+  else{
+    /* WORK sets go from the end - a trailing drop row is not a set of the target;
+       a drop row planned after one now follows the set before it */
+    const gone = workSets(ex).slice(n);
+    if(gone.some(s=>s.done)){ toast(t('woRemoveDone')); return; }
+    ex.sets = ex.sets.filter(s=>!gone.includes(s));
   }
+  ex.targetSets = n;
   updateExDone(ex); syncTargetToTpl(ex);
   save(); render(); renderTargetEdit();
 }
@@ -1229,21 +1279,31 @@ function dismissGhostEx(xi){
   }
   save(); render();
 }
-/* make a session-added exercise part of the template - it shows up every time */
+/* "Keep" on an added exercise: it becomes a slot of the workout, with the sets
+   on the card and everything set up on it */
 function pinToTpl(xi){
   const ex = S.active.exercises[xi];
-  const tpl = S.templates.find(t=>t.id===S.active.tplId);
+  const tpl = S.templates.find(d=>d.id===S.active.tplId);
   if(!ex || !tpl) return;
+  const was = { adhoc:ex.adhoc, teId:ex.teId, targetSets:ex.targetSets, baseK:ex.baseK, alts:ex.alts };
+  /* the lift on the card is the one kept; what it was swapped from stays an alternative */
+  const alts = [...new Set([ex.baseK].concat(ex.alts||[]))].filter(k=>k && k!==ex.k);
   /* always its own slot - duplicating a template exercise (or one of its
      alternatives) on purpose is a valid plan, e.g. a second bench slot */
   const te = { id:uid(), k:ex.k,
-    s:Math.max(1, Math.min(12, ex.sets.filter(s=>!s.warm && !s.drop).length || 3)),
-    r:String(ex.targetReps||'10'), ...(isX2(ex)?{x2:true}:{}), ...(ex.base>0?{base:ex.base}:{}), ...(ex.dp?{dp:ex.dp}:{}) };
+    s:Math.max(1, Math.min(MAX_SETS, workSets(ex).length || 3)),
+    r:String(ex.targetReps||'10'), ...(alts.length?{alts}:{}), ...(ex.pnote?{pnote:ex.pnote}:{}),
+    ...(isX2(ex)?{x2:true}:{}), ...(ex.base>0?{base:ex.base}:{}), ...(ex.dp?{dp:ex.dp}:{}), ...(ex.bo?{bo:ex.bo}:{}) };
+  tidySS(tpl);
   tpl.ex.push(te);
-  ex.adhoc = false;
-  ex.teId = te.id;
+  Object.assign(ex, { adhoc:false, teId:te.id, targetSets:te.s, baseK:ex.k, alts:alts.slice() });
   save(); render(); scheduleCloudSync();
-  toast(t('pinExDone',{n:tpl.name}));
+  undoToast(keptTxt(tpl.id, te), ()=>{
+    const d = S.templates.find(x=>x.id===tpl.id);
+    if(d) d.ex = d.ex.filter(e=>e.id!==te.id);
+    Object.assign(ex, was);
+    scheduleCloudSync();
+  });
 }
 /* add an exercise to THIS session only - the template is left untouched */
 function addWorkoutEx(){
@@ -1251,13 +1311,12 @@ function addWorkoutEx(){
     if(!S.active){ closeModal(); return; }
     const reps = isTimeEx(info.id) ? '30' : '10';
     const nx = buildActiveEx(info.id, exName(info.id), 3, reps, false, S.active.tplId, [], '');
-    nx.adhoc = true; /* not part of the template - can be pinned in via the pin button */
+    nx.adhoc = true; /* not part of the template, until Keep on its card (todayLine) */
     S.active.exercises.push(nx);
     closeModal(); save(); render();
     const cards = document.querySelectorAll('#screen .card');
     const last = cards[cards.length-1];
     if(last) last.scrollIntoView({ behavior:'smooth', block:'center' });
-    toast(t('woAddExDone'));
     openTargetEdit(S.active.exercises.length-1); /* set sets x reps right away, no silent defaults */
   });
 }
@@ -1819,18 +1878,22 @@ function toggleSet(xi,si){
   /* the single of a top-set wave: how hard it was, asked while it is fresh */
   if(si===topIdx(ex) && !ex.wrpe && needsRpe(ex)) askRpe(ex);
 }
+/* + Set and − Set are for today: the plan keeps its number (see todayLine). An
+   added exercise has no plan - its target is the rows it has. */
 function addSet(xi){
   const ex = S.active.exercises[xi];
   ex.sets.push(newSet());
+  if(ex.adhoc && !ex.max) ex.targetSets = workSets(ex).length;
   updateExDone(ex);
   save(); render();
 }
 function removeSet(xi){
   const ex = S.active.exercises[xi];
-  const sets = ex.sets;
-  if(sets.length<=1) return;
-  if(sets[sets.length-1].done){ toast(t('woRemoveDone')); return; }
-  sets.pop();
+  const last = ex.sets[ex.sets.length-1];
+  if(ex.sets.length<=1 || (!last.warm && !last.drop && workSets(ex).length<=1)) return; /* a card keeps one work set */
+  if(last.done){ toast(t('woRemoveDone')); return; }
+  ex.sets.pop();
+  if(ex.adhoc && !ex.max) ex.targetSets = workSets(ex).length;
   updateExDone(ex);
   save(); render();
 }
@@ -1840,9 +1903,36 @@ function toggleWoSS(xi){
   S.active.exercises[xi].ss = !S.active.exercises[xi].ss;
   save(); render();
 }
-function removeWorkoutEx(xi){
+/* "Remove exercise": today, or out of the workout for good. What is not in the
+   program (an added exercise, a max test, a slot or workout deleted meanwhile)
+   has nothing to ask about and goes at once. */
+function askRemoveEx(xi){
+  const ex = S.active && S.active.exercises[xi];
+  if(!ex) return;
+  const te = ex.max ? null : tplEntryFor(ex);
+  if(!te){ removeWorkoutEx(xi); return; }
+  const tpl = S.templates.find(d=>d.id===S.active.tplId);
+  /* the sets that go: every row the card shows as done, the swapped-away lift's too */
+  const done = [ex].concat(Object.values(ex.stash||{})).reduce((n,v)=>n + v.sets.filter(s=>s.done && !s.warm).length, 0);
+  const onlyToday = S.active.exercises.filter(e=>!e.ghost).length === 1;
+  const hint = [te.k!==ex.k ? t('rmGoodAlt',{n:exName(te.k,te.n)}) : '',
+    tpl.ex.length===1 ? t('rmGoodLast',{w:tpl.name}) : '', t('rmGoodHint')].filter(Boolean).join(' ');
+  const row = (cls, label, sub, good) => `<button class="swapitem ${cls}" onclick="closeModal();removeWorkoutEx(${xi}${good?',true':''})">
+      <span class="sn">${esc(label)}${sub?`<small>${esc(sub)}</small>`:''}</span></button>`;
+  openModal(`<h3>${esc(t('rmTitle',{n:ex.name}))}<button class="x" onclick="closeModal()">✕</button></h3>
+    ${done?`<div class="pvsub">${t(done===1?'rmDone1':'rmDoneN',{n:done})}</div>`:''}
+    <div class="swaplist">
+      ${row('', t('rmToday'), onlyToday ? t('rmTodayLast') : '')}
+      ${row('danger', t('rmGood',{w:tpl.name}), hint, true)}
+    </div>`);
+}
+/* good = its slot leaves the workout too; Undo puts both back where they were */
+function removeWorkoutEx(xi, good){
   const ex = S.active.exercises[xi];
   if(!ex) return;
+  const tpl = good ? S.templates.find(d=>d.id===S.active.tplId) : null;
+  const te = tpl ? tplEntryFor(ex) : null;
+  const slotBack = te ? takeSlot(tpl, tpl.ex.indexOf(te)) : null;
   const sid = S.active.startedAt; /* the undo must not leak into a different session */
   const hadRest = S.active.rest ? Object.assign({}, S.active.rest) : null;
   const r = S.active.rest; /* kept by identity: the undo may only touch THIS clock */
@@ -1858,7 +1948,9 @@ function removeWorkoutEx(xi){
   if(unlinked) prev.ss = false;
   S.active.exercises.splice(xi,1);
   save(); render();
-  undoToast(t('woExRemoved',{n:ex.name}), ()=>{
+  if(slotBack) scheduleCloudSync();
+  undoToast(te ? t('rmGoodDone',{n:exName(te.k,te.n), w:tpl.name}) : t('woExRemoved',{n:ex.name}), ()=>{
+    if(slotBack){ slotBack(); scheduleCloudSync(); }
     if(!S.active || S.active.startedAt !== sid) return; /* session ended or a new one started */
     S.active.exercises.splice(Math.min(xi, S.active.exercises.length), 0, ex);
     if(unlinked && S.active.exercises[xi-1]===prev) prev.ss = true;

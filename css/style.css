@@ -612,6 +612,17 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .setctl button.notebtn{flex:0 0 46px; display:flex; align-items:center; justify-content:center; padding:0;}
 .setctl .notebtn svg{width:16px; height:16px;}
 .setctl .notebtn.on{background:var(--accent-bg); color:var(--accent-soft);}
+/* a change for today only (an extra set, an added exercise): one quiet line and
+   the button that keeps it */
+.todayline{display:flex; align-items:center; gap:4px; min-height:40px; margin:4px 0 -8px 2px;
+  color:var(--dim); font-size:13px;}
+.todayline button{flex:none; min-height:40px; padding:0 12px; border:none; background:none;
+  color:var(--accent-soft); font-size:13px; font-weight:700;}
+.todayline button:active{opacity:.5;}
+/* the row that is extra today: a small mark in the corner of its number */
+.setnum.xtra{position:relative;}
+.setnum.xtra::after{content:'+'; position:absolute; top:5px; right:0; color:var(--dim);
+  font-size:10px; font-weight:700; line-height:1;}
 
 /* rest stopwatch (inline, counts up after a checked set) */
 .restbar{display:flex; align-items:center; justify-content:center; gap:4px;
@@ -911,6 +922,7 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .swapitem:active{opacity:.6;}
 .swapitem.on{box-shadow:0 0 0 2px var(--accent);}
 .swapitem .sn{flex:1; min-width:0;}
+.swapitem .sn small{display:block; margin-top:3px; color:var(--dim); font-size:13px; font-weight:500; line-height:1.4;}
 .swapitem .basetag{font-size:10px; font-weight:800; letter-spacing:.5px; text-transform:uppercase;
   color:var(--accent-soft); background:var(--accent-bg); padding:2px 7px; border-radius:6px; margin-left:6px;}
 .swapitem .chk{flex:none; display:flex; color:var(--accent-soft);}
@@ -1297,11 +1309,13 @@ button:focus-visible, .chip:focus-visible, .switch:focus-visible{
    now-stale indices cannot be undone from behind it */
 #undo{position:fixed; left:50%; transform:translateX(-50%) translateY(20px);
   bottom:calc(96px + env(safe-area-inset-bottom)); background:var(--card); color:var(--text);
-  border:1px solid var(--edge); padding:12px 12px 12px 22px; border-radius:999px; font-weight:600;
+  border:1px solid var(--edge); padding:12px 12px 12px 22px; border-radius:28px; font-weight:600;
   font-size:14px; opacity:0; pointer-events:none; transition:all .25s; z-index:55;
-  white-space:nowrap; box-shadow:var(--shadow);
+  box-shadow:var(--shadow); width:max-content;
   display:flex; align-items:center; max-width:calc(100vw - 32px);}
-#undo .um{min-width:0; overflow:hidden; text-overflow:ellipsis;}
+/* a long one ("Upper A: 4 sets of Dumbbell Row from now on") takes a second line */
+#undo .um{min-width:0; line-height:1.35; overflow:hidden; display:-webkit-box;
+  -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow-wrap:anywhere;}
 #undo.over{z-index:65;} /* undo from a sheet that redraws itself (see undoToast) */
 #undo.show{opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto;}
 #undo button{background:var(--accent-bg); color:var(--accent-soft); border:none;

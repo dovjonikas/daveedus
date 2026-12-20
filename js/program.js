@@ -485,7 +485,7 @@ function tidySS(d){ const last = d.ex[d.ex.length-1]; if(last && last.ss) last.s
 function bumpTplEx(id,i,f,delta){
   const d = S.templates.find(x=>x.id===id);
   if(!d || !d.ex[i]) return;
-  d.ex[i][f] = Math.max(1, Math.min(f==='s'?12:50, (parseInt(d.ex[i][f],10)||0)+delta));
+  d.ex[i][f] = Math.max(1, Math.min(f==='s'?MAX_SETS:50, (parseInt(d.ex[i][f],10)||0)+delta));
   save(); render();
 }
 /* per-exercise rest target: "—" (plain count-up) or 15 s .. 30 min in 15 s steps;
@@ -580,20 +580,27 @@ function toggleSS(id,i){
   d.ex[i].ss = !d.ex[i].ss;
   save(); render();
 }
+/* take slot i out of a workout; returns the way back. The slot before it may have
+   been its superset partner: when this was the last of the group, the link goes
+   too, or it would pair up with whatever comes next. */
+function takeSlot(d, i){
+  const e = d.ex[i], prev = d.ex[i-1], id = d.id;
+  d.ex.splice(i, 1);
+  const cut = !!(prev && prev.ss && (!e.ss || i===d.ex.length));
+  if(cut) prev.ss = false;
+  return ()=>{
+    const dd = S.templates.find(x=>x.id===id);
+    if(!dd) return;
+    const at = Math.min(i, dd.ex.length);
+    dd.ex.splice(at, 0, e);
+    if(cut && dd.ex[at-1]===prev) prev.ss = true;
+  };
+}
 function delTplEx(id,i){
   const d = S.templates.find(x=>x.id===id);
   if(!d || !d.ex[i]) return;
-  const e = d.ex[i];
-  d.ex.splice(i,1);
-  /* the slot before took the last place: a superset flag there links nothing */
-  const prevSS = d.ex.length && d.ex[d.ex.length-1].ss ? d.ex[d.ex.length-1] : null;
-  tidySS(d);
+  const e = d.ex[i], back = takeSlot(d, i);
   save(); render(); scheduleCloudSync();
-  undoToast(t('woExRemoved',{n:exName(e.k,e.n)}), ()=>{
-    const dd = S.templates.find(x=>x.id===id);
-    if(dd) dd.ex.splice(Math.min(i, dd.ex.length), 0, e);
-    if(dd && prevSS && i===dd.ex.length-1) prevSS.ss = true;
-    scheduleCloudSync();
-  });
+  undoToast(t('woExRemoved',{n:exName(e.k,e.n)}), ()=>{ back(); scheduleCloudSync(); });
 }
 
