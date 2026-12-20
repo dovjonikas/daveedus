@@ -30,7 +30,7 @@ const HOW_GROUPS = [
   ['howData',    ['bw','backup']]
 ];
 function howTitle(id){ return t(HOW[id][0]); }
-function howText(id){ return t(HOW[id][1], { c:t('baseChip') }); }
+function howText(id){ return t(HOW[id][1], { c:'+'+unitL() }); }
 
 /* ======================= the screen ======================= */
 function htmlHow(){
@@ -88,7 +88,7 @@ function obHead(k, right){
 }
 const obMore = tap => `<button class="minibtn${obOn(tap)}">${ACT_ICONS.more}${obDot(tap)}</button>`;
 const obTarget = (txt, tap) => `<div class="extarget${obOn(tap)}">${txt}${obDot(tap)}</div>`;
-const obChip = (txt, cls, tap) => `<button class="x2chip ${cls}${obOn(tap)}">${txt}${obDot(tap)}</button>`;
+const obChip = (txt, cls, tap) => `<button class="x2chip${cls?' '+cls:''}${obOn(tap)}">${txt}${obDot(tap)}</button>`;
 function obHdr(chip, col){
   return `<div class="setgrid nod hdr"><div>${t('woSet')}</div><div>${t('woPrev')}</div>
     <div>${col||unitL()}${chip?' '+chip:''}</div><div>${t('woReps')}</div><div>${ACT_ICONS.check}</div></div>`;
@@ -165,7 +165,7 @@ const OB_DEMOS = {
     const k = 'leg-press', b = q(50,100), p = q(80,180);
     const on = obChip('+'+b, 'on');
     return [
-      obHead(k, obMore()) + obHdr(obChip(t('baseChip'), 'word', 1)) + obRow({ n:1, w:u, r:'×', cur:1 }),
+      obHead(k, obMore()) + obHdr(obChip('+'+u, '', 1)) + obRow({ n:1, w:u, r:'×', cur:1 }),
       obSheet(t('baseLabel'), `<div class="obfield"><input class="nameinput obfoc" readonly tabindex="-1" value="${b}"><span>${u}</span></div>` +
         obBtn('primary', ACT_ICONS.check+' '+t('saveDone'), 1)),
       obHead(k, obMore()) + obHdr(on) + obRow({ n:1, w:p, r:10, typed:1, cur:1, tap:'ok' }),
@@ -391,6 +391,6 @@ function tipNow(){
   return null;
 }
 function tipHtml(id){
-  return `<div class="tipline"><span>${t(TIPS[id].text, { c:t('baseChip') })}</span><button onclick="closeTip('${id}')" aria-label="close">✕</button></div>`;
+  return `<div class="tipline"><span>${t(TIPS[id].text, { c:'+'+unitL() })}</span><button onclick="closeTip('${id}')" aria-label="close">✕</button></div>`;
 }
 function closeTip(id){ S.tips[id] = 1; save(); render(); }

@@ -553,7 +553,6 @@ h2.sec{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var
 .setgrid.hdr div{font-size:11px; font-weight:700; letter-spacing:.4px; color:var(--dim); text-transform:uppercase; text-align:center;}
 .setgrid.hdr div:nth-child(2){text-align:left; padding-left:2px;}
 /* "kg +machine" is wider than its column: it stays on one line and leans left, where there is room */
-@media (min-width:360px){ .setgrid.hdr div:has(.x2chip.word){margin-left:-12px; white-space:nowrap;} }
 .setrow-wrap{border-radius:10px;}
 .setrow-wrap.done{background:var(--green-bg);}
 .setnum{min-height:42px; border:none; background:none; color:var(--dim); font-family:var(--display); font-weight:700; font-size:15px; border-radius:8px;}

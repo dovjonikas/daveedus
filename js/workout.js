@@ -966,7 +966,7 @@ function htmlWorkout(){
       ? ` <button class="x2chip${isX2(ex)?' on':''}" onclick="toggleX2(${xi})" aria-label="${t('x2Label')}" aria-pressed="${isX2(ex)}">×2</button>` : '';
     /* machine starting weight: enter it once, then log only the plates YOU add */
     const baseChip = hasBase(ex)
-      ? ` <button class="x2chip ${ex.base?'on':'word'}" onclick="openBaseEdit(${xi})" aria-label="${t('baseLabel')}">${ex.base?'+'+fmtW(kg2u(ex.base)):t('baseChip')}</button>` : '';
+      ? ` <button class="x2chip${ex.base?' on':''}" onclick="openBaseEdit(${xi})" aria-label="${t('baseLabel')}">+${ex.base?fmtW(kg2u(ex.base)):unitL()}</button>` : '';
     /* the D column exists only while it's needed (D+ enabled or drop rows present) -
        otherwise the grid is 5 columns and the check button sits flush at the edge */
     const dropCol = !mx && (!!ex.dropUi || ex.sets.some(s=>s.drop));

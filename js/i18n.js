@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VER = '2.38.0'; /* bump together with CACHE in sw.js on every release */
+const APP_VER = '2.38.1'; /* bump together with CACHE in sw.js on every release */
 
 /* ======================= i18n ======================= */
 /* UI strings. One flat dictionary - the app is English-only by design. */
@@ -218,7 +218,7 @@ const T = {
   stallTitle:'{n} looks stalled', stallSub:'{c} sessions without a new best. A 4-week wave often helps: fewer reps, more weight.',
   stallGo:'Set up wave',
   waveTitle:'Wave', waveMode:'Wave',
-  waveHint:'Week 1 is the base weight ×5. Week 2 is one step heavier ×4, week 3 two steps ×3, and week 4 the base again ×6. Then the next round starts one step heavier. Tap the W chip on the card to fill in the weights.',
+  waveHint:'Week 1 is the base weight ×5. Week 2 is one step heavier ×4, week 3 two steps ×3, and week 4 the base again ×6. Then the next round starts heavier. Tap the W chip on the card to fill in the weights.',
   waveHint5431:'The top set is ×5 in week 1, ×4 in week 2, ×3 in week 3 and a single in week 4, one step heavier each week. After the single you say how hard it was. If you had a rep left (RPE 9 or easier), the next round starts heavier. If not, the round repeats.',
   waveForm:'Form', wf5431:'5-4-3-1', wf5436:'5-4-3-6', waveInc:'Next round', waveSlotQ:'Workout',
   waveRpeQ:'{n}, the single at {w}: was it RPE 9 or easier?', waveRpeYes:'Yes, 9 or easier', waveRpeNo:'No, harder',
@@ -312,7 +312,7 @@ const T = {
   hwWaveB:'Each week the reps go down and the weight goes up, and after week 4 it starts again a little heavier. For a big lift that has stopped going up.', hwWeek:'Week {n}',
   hwMaxB:'Three tries to find the most you can lift once, with long rests between them. For when you have trained a few months and want to know the real number.',
   hwDlB:'One light round of every workout in the program, with less weight on the bar. For when you have trained hard for weeks and feel worn out.',
-  baseChip:'+machine', sumSled:'{b} sled + {p} plates = {s} {u}', sumMach:'{b} machine + {p} plates = {s} {u}', sumStack:'{b} machine + {p} added = {s} {u}',
+  sumSled:'{b} sled + {p} plates = {s} {u}', sumMach:'{b} machine + {p} plates = {s} {u}', sumStack:'{b} machine + {p} added = {s} {u}',
   sumEg:'For example, {x}', sumBw:'{b} body weight + {a} added = {s} {u}',
   tipX2:'×2 counts both dumbbells. Type the weight of one.', tipBase:'{c} is for what the machine weighs empty. You enter it once.',
   x2On:'Both dumbbells are counted', x2Off:'One dumbbell is counted'

@@ -487,3 +487,23 @@ describe('the words', () => {
     assert.deepEqual(unused, []);
   });
 });
+
+describe('the starting-weight chip, as it was', () => {
+  test('says +kg until a weight is set, and +lb in pounds', () => {
+    const app = started();
+    assert.match(card(app, 1), /class="x2chip"[^>]*>\+kg<\/button>/);
+    app.S.unit = 'lb';
+    assert.match(card(app, 1), /class="x2chip"[^>]*>\+lb<\/button>/);
+  });
+  test('the loop, the screen and the tip call it the same', () => {
+    const app = setup();
+    assert.match(app.obDemo('base').split('class="obf"')[1], /class="x2chip obon"[^>]*>\+kg<span class="obtap"/);
+    assert.ok(app.howText('base').startsWith('Tap +kg '));
+    assert.ok(words(app.tipHtml('base')).startsWith('+kg is for '));
+  });
+  test('the wave hint leaves the size of the next round to its own setting', () => {
+    const app = setup();
+    assert.ok(!app.t('waveHint').includes('one step heavier. Tap'));
+    assert.ok(app.t('waveHint').includes('Then the next round starts heavier.'));
+  });
+});
